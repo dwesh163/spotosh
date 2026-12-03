@@ -56,9 +56,12 @@ export const Progress = ({ current, loading, positionMs, durationMs, onSeek }: P
         )}
       >
         {loading ? (
-          <div className="h-full w-1/3 bg-accent/70 rounded-[3px] animate-pulse" />
+          <div key="loading" className="h-full w-1/3 bg-accent/70 rounded-[3px] animate-pulse" />
         ) : (
+          // Keyed by track: a new track's bar starts at its position instead of sliding back
+          // from where the loading bar or the previous track left it.
           <div
+            key={current?.id ?? "idle"}
             className="h-full bg-accent rounded-[3px] transition-[width] duration-1000 ease-linear"
             style={{ width: `${ratio * 100}%` }}
           />
