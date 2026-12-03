@@ -85,6 +85,11 @@ export const deezer = {
     return parseTracks((await call(`/playlist/${playlistId}/tracks`, { limit: "50" })).data);
   },
 
+  /** A themed Deezer radio (a genre or a mood): up to 100 tracks, shuffled by Deezer. */
+  async radioTracks(radioId: number): Promise<Track[]> {
+    return parseTracks((await call(`/radio/${radioId}/tracks`, { limit: "100" }, 3_600)).data);
+  },
+
   async artistTracks(artist: string): Promise<Track[]> {
     const artistId = firstId(await call("/search/artist", { q: artist, limit: "1" }));
     if (artistId === undefined) return [];
