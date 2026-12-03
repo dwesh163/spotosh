@@ -21,4 +21,9 @@ export type GenrePreset = {
   playlistId?: number;
 };
 
+export type WheelSegment = {
+  label: string;
+  radioId: number;
+};
+
 export type MobileTab = "player" | "queue";

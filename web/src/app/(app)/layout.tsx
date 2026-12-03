@@ -1,4 +1,4 @@
-import { Disc3, History, LogOut } from "lucide-react";
+import { Dices, Disc3, History, LogOut } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signOutAction } from "@/actions/auth";
@@ -25,6 +25,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </Link>
 
           <div className="flex items-center gap-3">
+            <Button variant="icon" size="icon-sm" asChild>
+              <Link href="/spin" title="Spin the wheel" aria-label="Spin the wheel">
+                <Dices size={15} />
+              </Link>
+            </Button>
+
             <Button variant="icon" size="icon-sm" asChild>
               <Link href="/history" title="History" aria-label="History">
                 <History size={15} />
