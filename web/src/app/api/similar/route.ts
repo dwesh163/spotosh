@@ -1,5 +1,5 @@
 import { route } from "@/lib/route";
-import { lastfm } from "@/services/lastfm";
-import { similarQuerySchema } from "@/validations/track";
+import { deezer } from "@/services/deezer";
+import { idQuerySchema } from "@/validations/track";
 
-export const GET = route(similarQuerySchema, ({ artist, track }) => lastfm.similar(artist, track));
+export const GET = route(idQuerySchema, ({ id }) => deezer.similar(id));

@@ -5,8 +5,6 @@ import { addTracks } from "@/actions/queue";
 import { getJson } from "@/lib/fetcher";
 import type { PlayerState, Track } from "@/types/music";
 
-type Seed = { artist: string; title: string };
-
 // A played track can be recommended again after this long, so one long session does not
 // permanently blacklist what it has already played.
 const RECENT_WINDOW_MS = 5 * 60 * 60 * 1000;
@@ -14,15 +12,14 @@ const HISTORY_SEEDS = 3;
 const QUEUE_SEEDS = 5;
 const AUTOFILL_COUNT = 5;
 
+/** The Deezer ids of the first `count` distinct tracks. */
+const seedsOf = (items: { trackId: number }[], count: number) =>
+  [...new Set(items.map((t) => t.trackId).filter((id) => id > 0))].slice(0, count);
+
 /** Similar tracks for every seed, merged. Throws only if every single lookup failed. */
-async function fetchSimilar(seeds: Seed[], signal: AbortSignal): Promise<Track[]> {
+async function fetchSimilar(seeds: number[], signal: AbortSignal): Promise<Track[]> {
   const settled = await Promise.allSettled(
-    seeds.map((s) =>
-      getJson<Track[]>(
-        `/api/similar?artist=${encodeURIComponent(s.artist)}&track=${encodeURIComponent(s.title)}`,
-        signal
-      )
-    )
+    seeds.map((id) => getJson<Track[]>(`/api/similar?id=${id}`, signal))
   );
   if (settled.length > 0 && settled.every((r) => r.status === "rejected")) {
     throw new Error("recommendations unavailable");
@@ -47,7 +44,7 @@ export const useRecommendations = (state: PlayerState | null) => {
   const abortRef = useRef<AbortController | null>(null);
   const autoFilledRef = useRef(false);
 
-  const load = useCallback(async (seeds: Seed[]) => {
+  const load = useCallback(async (seeds: number[]) => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -71,15 +68,13 @@ export const useRecommendations = (state: PlayerState | null) => {
   // biome-ignore lint/correctness/useExhaustiveDependencies: only the latest played track should trigger a refetch, not every state update
   useEffect(() => {
     if (!state || state.recent.length === 0) return;
-    void load(
-      state.recent.slice(0, HISTORY_SEEDS).map((t) => ({ artist: t.artist, title: t.title }))
-    );
+    void load(seedsOf(state.recent, HISTORY_SEEDS));
   }, [latestPlayedId, load]);
 
   const queue = state?.queue;
   const refresh = useCallback(() => {
     if (!queue || queue.length === 0) return;
-    void load(queue.slice(0, QUEUE_SEEDS).map((t) => ({ artist: t.artist, title: t.title })));
+    void load(seedsOf(queue, QUEUE_SEEDS));
   }, [queue, load]);
 
   // Anything already playing, queued or played recently is not worth suggesting.

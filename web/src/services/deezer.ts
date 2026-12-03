@@ -13,6 +13,8 @@ const deezerTrackSchema = z.object({
   album: z.object({ title: z.string(), cover_big: z.string().optional() }).optional(),
 });
 type DeezerTrack = z.infer<typeof deezerTrackSchema>;
+const seedSchema = z.object({ artist: z.object({ id: z.number() }) });
+const MAX_PER_ARTIST = 3;
 type Album = { title: string; cover: string };
 
 const toTrack = (t: DeezerTrack, fallback?: Album): Track => ({
@@ -99,17 +101,22 @@ export const deezer = {
     return parseTracks((await call(`/album/${hit.id}/tracks`)).data, fallback);
   },
 
-  /** The Deezer track that best matches a title/artist pair (used to resolve Last.fm results). */
-  async match(artist: string, title: string): Promise<Track | null> {
-    const clean = (value: string) => value.replaceAll('"', " ");
-    const exact = await call(
-      "/search",
-      { q: `artist:"${clean(artist)}" track:"${clean(title)}"`, limit: "1" },
-      3600
+  /**
+   * Tracks that sound like the given one: Deezer's radio for its artist, which mixes the artist
+   * with related ones. Capped per artist so suggestions are not just the seed's discography.
+   */
+  async similar(trackId: number): Promise<Track[]> {
+    const seed = seedSchema.safeParse(await call(`/track/${trackId}`, {}, 86_400));
+    if (!seed.success) return [];
+    const radio = parseTracks(
+      (await call(`/artist/${seed.data.artist.id}/radio`, { limit: "25" })).data
     );
-    const hit = parseTracks(exact.data)[0];
-    if (hit) return hit;
-    const loose = await call("/search", { q: `${artist} ${title}`, limit: "1" }, 3600);
-    return parseTracks(loose.data)[0] ?? null;
+    const perArtist = new Map<string, number>();
+    return radio.filter((track) => {
+      if (track.trackId === trackId) return false;
+      const count = perArtist.get(track.artist) ?? 0;
+      perArtist.set(track.artist, count + 1);
+      return count < MAX_PER_ARTIST;
+    });
   },
 };

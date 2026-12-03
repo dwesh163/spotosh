@@ -17,8 +17,4 @@ export const addTracksSchema = z.object({
 });
 
 export const searchQuerySchema = z.object({ q: z.string().trim().min(1).max(200) });
-export const similarQuerySchema = z.object({
-  artist: z.string().trim().min(1).max(200),
-  track: z.string().trim().min(1).max(200),
-});
 export const idQuerySchema = z.object({ id: z.coerce.number().int().positive() });
