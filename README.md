@@ -6,7 +6,7 @@ A shared music player. Anyone signed in to the web app can search for tracks, qu
 
 - **Search and browse** – tracks, artist top tracks and album tracklists, powered by Deezer
 - **Genre and chart presets** – one-click queueing of Top 50 playlists and genre charts
-- **Recommendations** – similar-track suggestions based on what is playing, powered by Last.fm, and an automatic "radio" that fills an empty queue
+- **Recommendations** – suggestions based on what was played, from Deezer's artist radio, and an automatic "radio" that fills an empty queue
 - **Shared queue** – add, remove and reorder tracks; everyone sees the same state
 - **Real-time sync** – playback state is pushed to every connected client over Server-Sent Events, including the number of listeners
 - **Full playback controls** – play/pause, skip, previous (restarts the track if you are more than 3 s in), seek, volume and mute
@@ -22,8 +22,7 @@ A shared music player. Anyone signed in to the web app can search for tracks, qu
 flowchart LR
     B[Browser] -->|HTTPS| W[web<br/>Next.js]
     W -->|REST + SSE<br/>X-User header| S[server<br/>Bun]
-    W -.->|search, charts, covers| D[(Deezer API)]
-    W -.->|similar tracks| L[(Last.fm API)]
+    W -.->|search, charts, covers,<br/>recommendations| D[(Deezer API)]
     S -->|JSON IPC socket| M[mpv]
     S -->|search + extract| Y[yt-dlp]
     S -.->|segments| SB[(SponsorBlock API)]
@@ -34,7 +33,7 @@ flowchart LR
 
 - **`web/`** is a Next.js 16 app (App Router). It handles authentication, renders the UI and talks to the music server on the browser's behalf. Server actions send commands; route handlers serve reads and the event stream. Third-party API keys never reach the browser.
 - **`server/`** is a Bun service written in TypeScript. It owns the queue and the playback state, keeps **one long-lived `mpv`** process in idle mode (driven over its JSON IPC socket) and broadcasts every state change to the connected clients.
-- **Audio does not come from Deezer.** Deezer and Last.fm only provide metadata. For each track the server asks `yt-dlp` for the YouTube results of `"<artist> <title>"`, keeps the ones whose duration matches the real track (so loops, live streams and "full album" uploads are skipped), and hands the stream URL to `mpv`.
+- **Audio does not come from Deezer.** Deezer only provides metadata and recommendations. For each track the server asks `yt-dlp` for the YouTube results of `"<artist> <title>"`, keeps the ones whose duration matches the real track (so loops, live streams and "full album" uploads are skipped), and hands the stream URL to `mpv`.
 - **Sound comes out of the server**, not out of the browser. Open tabs are remote controls.
 
 ### Why playback is reliable
@@ -52,7 +51,7 @@ flowchart LR
 | Web | Next.js 16, React 19, TypeScript, Tailwind CSS v4, shadcn/ui, lucide-react, sonner, zod |
 | Auth | Auth.js (`next-auth` v5 beta), GitHub OAuth, JWT sessions |
 | Server | Bun, TypeScript, zod, `mpv`, `yt-dlp` (standalone binary) |
-| Metadata | Deezer API, Last.fm API |
+| Metadata | Deezer API (no key needed) |
 | Tooling | Bun, Biome, `bun test` |
 | Delivery | Docker, Docker Compose, GitHub Actions, GHCR |
 
@@ -65,7 +64,6 @@ flowchart LR
 - A **GitHub OAuth app** – create one at <https://github.com/settings/applications/new>
   - Homepage URL: your `AUTH_URL`
   - Authorization callback URL: `<AUTH_URL>/api/auth/callback/github`
-- A **Last.fm API key** – get one at <https://www.last.fm/api/account/create>
 
 ### Run with Docker Compose
 
@@ -83,7 +81,6 @@ flowchart LR
    AUTH_SECRET=<output of: openssl rand -base64 32>
    AUTH_GITHUB_ID=<your GitHub OAuth client id>
    AUTH_GITHUB_SECRET=<your GitHub OAuth client secret>
-   LASTFM_API_KEY=<your Last.fm API key>
    # Optional: comma-separated GitHub logins allowed to sign in (empty = any GitHub account)
    ALLOWED_USERNAMES=
    ```
@@ -152,7 +149,6 @@ If the host already has a `docker-compose.yml`, only its image tags are updated.
 | `AUTH_SECRET` | yes | Secret used to sign sessions. Generate with `openssl rand -base64 32` |
 | `AUTH_GITHUB_ID` | yes | GitHub OAuth client ID |
 | `AUTH_GITHUB_SECRET` | yes | GitHub OAuth client secret |
-| `LASTFM_API_KEY` | yes | Last.fm API key, used for recommendations |
 | `MUSIC_SERVER_URL` | yes | URL of the music server, e.g. `http://localhost:4000` |
 | `AUTH_URL` | in production | Public URL of the web app, used to build OAuth callbacks |
 | `ALLOWED_USERNAMES` | no | Comma-separated GitHub logins allowed to sign in. Unset or empty means any GitHub account |
@@ -210,7 +206,7 @@ spotosh/
 │       │   └── api/             Route handlers: search, genre, playlist, similar,
 │       │                        events (SSE proxy), NextAuth
 │       ├── actions/             Server actions: player controls, queue, history, auth
-│       ├── services/            deezer, lastfm, playback (reads from the music server)
+│       ├── services/            deezer, playback (reads from the music server)
 │       ├── providers/           PlayerProvider: the one SSE connection, shared by the UI
 │       ├── hooks/               player, controls, mutation, search, recommendations
 │       ├── components/          player, queue, home, history, track, ui
