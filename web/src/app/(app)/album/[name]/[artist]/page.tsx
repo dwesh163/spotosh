@@ -1,22 +1,25 @@
 import { ArrowLeft, Disc } from "lucide-react";
 import Link from "next/link";
-import { TrackList } from "@/components/detail/track-list";
+import { ErrorCard } from "@/components/error";
+import { TrackList } from "@/components/track/list";
 import { Button } from "@/components/ui/button";
-import { getAlbumTracks } from "@/services/deezer";
+import { load } from "@/lib/load";
+import { safeDecode } from "@/lib/utils";
+import { deezer } from "@/services/deezer";
 
 type Props = { params: Promise<{ name: string; artist: string }> };
 
 export default async function AlbumPage({ params }: Props) {
   const { name, artist: artistParam } = await params;
-  const album = decodeURIComponent(name);
-  const artist = decodeURIComponent(artistParam);
-  const tracks = await getAlbumTracks(album, artist);
+  const album = safeDecode(name);
+  const artist = safeDecode(artistParam);
+  const { data: tracks, error } = await load(deezer.albumTracks(album, artist), []);
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
       <div className="flex items-center gap-3 px-6 py-[18px] border-b border-outline shrink-0">
         <Button variant="icon" size="icon-sm" asChild>
-          <Link href="/">
+          <Link href="/" aria-label="Back">
             <ArrowLeft size={17} />
           </Link>
         </Button>
@@ -31,7 +34,7 @@ export default async function AlbumPage({ params }: Props) {
 
       <div className="flex-1 overflow-y-auto">
         <div className="px-6 py-4">
-          <TrackList tracks={tracks} />
+          {error ? <ErrorCard error={error} /> : <TrackList tracks={tracks} />}
         </div>
       </div>
     </div>

@@ -1,0 +1,39 @@
+import NextAuth from "next-auth";
+import GitHub from "next-auth/providers/github";
+import { UnauthorizedError } from "@/constants/errors";
+import { required } from "@/lib/utils";
+
+// Comma-separated GitHub logins. Unset means anyone with a GitHub account may sign in.
+const ALLOWED_USERNAMES = (process.env.ALLOWED_USERNAMES ?? "")
+  .split(",")
+  .map((name) => name.trim().toLowerCase())
+  .filter(Boolean);
+
+export const { handlers, signIn, signOut, auth } = NextAuth({
+  providers: [
+    GitHub({
+      clientId: required("AUTH_GITHUB_ID"),
+      clientSecret: required("AUTH_GITHUB_SECRET"),
+    }),
+  ],
+  secret: required("AUTH_SECRET"),
+  session: { strategy: "jwt" },
+  trustHost: true,
+  // A refused sign-in lands back on /login, which explains why (?error=AccessDenied).
+  pages: { signIn: "/login", error: "/login" },
+  callbacks: {
+    signIn({ profile }) {
+      if (ALLOWED_USERNAMES.length === 0) return true;
+      const login = typeof profile?.login === "string" ? profile.login.toLowerCase() : "";
+      return ALLOWED_USERNAMES.includes(login);
+    },
+  },
+});
+
+/** The signed-in user's identity, or throws. Every server action and route goes through this. */
+export async function getUser(): Promise<string> {
+  const session = await auth();
+  const user = session?.user?.email ?? session?.user?.name;
+  if (!user) throw new UnauthorizedError();
+  return user;
+}

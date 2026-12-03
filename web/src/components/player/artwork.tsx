@@ -1,32 +1,30 @@
 import { Disc3 } from "lucide-react";
-import Image from "next/image";
 import { Fragment } from "react";
-import { bigArt } from "@/lib/utils";
+import { Cover } from "@/components/track/cover";
 import type { QueueItem } from "@/types/music";
 
-type ArtworkProps = {
-  nowPlaying: QueueItem | null;
-  isPlaying: boolean;
-};
+type ArtworkProps = { current: QueueItem | null; playing: boolean };
 
-export const Artwork = ({ nowPlaying, isPlaying }: ArtworkProps) => (
+export const Artwork = ({ current, playing }: ArtworkProps) => (
   <div className="art-wrap relative aspect-square rounded-[18px] overflow-hidden bg-card shrink-0">
-    {nowPlaying ? (
+    {current ? (
       <Fragment>
-        <div
-          aria-hidden
-          className="absolute inset-[-20px] bg-cover bg-center scale-110"
-          style={{
-            backgroundImage: `url(${bigArt(nowPlaying.artwork)})`,
-            filter: "blur(50px)",
-            opacity: 0.45,
-          }}
-        />
-        <Image
-          src={bigArt(nowPlaying.artwork)}
-          alt={nowPlaying.album}
-          fill
-          className="object-cover animate-pop-in"
+        {current.artwork && (
+          <div
+            aria-hidden
+            className="absolute inset-[-20px] bg-cover bg-center scale-110"
+            style={{
+              backgroundImage: `url(${current.artwork})`,
+              filter: "blur(50px)",
+              opacity: 0.45,
+            }}
+          />
+        )}
+        <Cover
+          src={current.artwork}
+          alt={current.album || current.title}
+          iconSize={56}
+          className="absolute inset-0 w-full h-full object-cover animate-pop-in"
         />
       </Fragment>
     ) : (
@@ -36,7 +34,7 @@ export const Artwork = ({ nowPlaying, isPlaying }: ArtworkProps) => (
       </div>
     )}
 
-    {isPlaying && (
+    {playing && (
       <div className="absolute bottom-2.5 right-2.5 flex gap-[3px] items-end px-2 py-1.5 rounded-[9px] bg-black/55 backdrop-blur-sm">
         {(["eq1", "eq2", "eq3"] as const).map((anim, i) => (
           <div

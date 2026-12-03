@@ -1,40 +1,41 @@
 "use client";
 
-import { fmtTime } from "@/lib/utils";
+import { cn, fmtTime } from "@/lib/utils";
 import type { QueueItem } from "@/types/music";
 
 type ProgressProps = {
-  nowPlaying: QueueItem | null;
-  progressMs: number;
-  onSeek: (ratio: number) => void;
+  current: QueueItem | null;
+  loading: boolean;
+  positionMs: number;
+  durationMs: number;
+  onSeek: (seconds: number) => void;
 };
 
 const KEYBOARD_SEEK_STEP = 0.02;
 
-export const Progress = ({ nowPlaying, progressMs, onSeek }: ProgressProps) => {
-  const progress = nowPlaying ? progressMs / (nowPlaying.durationMs || 30_000) : 0;
+export const Progress = ({ current, loading, positionMs, durationMs, onSeek }: ProgressProps) => {
+  const seekable = !!current && !loading && durationMs > 0;
+  const ratio = seekable ? Math.min(1, positionMs / durationMs) : 0;
+  const seekTo = (r: number) => onSeek(Math.max(0, Math.min(1, r)) * (durationMs / 1000));
 
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!seekable) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    onSeek(ratio);
+    seekTo((e.clientX - rect.left) / rect.width);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!nowPlaying) return;
-    if (e.key === "ArrowRight") {
-      e.preventDefault();
-      onSeek(Math.min(1, progress + KEYBOARD_SEEK_STEP));
-    } else if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      onSeek(Math.max(0, progress - KEYBOARD_SEEK_STEP));
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      onSeek(0);
-    } else if (e.key === "End") {
-      e.preventDefault();
-      onSeek(1);
-    }
+    if (!seekable) return;
+    const targets: Record<string, number> = {
+      ArrowRight: ratio + KEYBOARD_SEEK_STEP,
+      ArrowLeft: ratio - KEYBOARD_SEEK_STEP,
+      Home: 0,
+      End: 1,
+    };
+    const target = targets[e.key];
+    if (target === undefined) return;
+    e.preventDefault();
+    seekTo(target);
   };
 
   return (
@@ -43,22 +44,29 @@ export const Progress = ({ nowPlaying, progressMs, onSeek }: ProgressProps) => {
         onClick={handleClick}
         onKeyDown={handleKeyDown}
         role="slider"
-        tabIndex={nowPlaying ? 0 : -1}
+        tabIndex={seekable ? 0 : -1}
         aria-label="Seek"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(progress * 100)}
-        className="h-1.5 rounded-[3px] bg-muted-2 overflow-hidden"
-        style={{ opacity: nowPlaying ? 1 : 0.3, cursor: nowPlaying ? "pointer" : "default" }}
+        aria-valuenow={Math.round(ratio * 100)}
+        className={cn(
+          "h-1.5 rounded-[3px] bg-muted-2 overflow-hidden",
+          seekable ? "cursor-pointer" : "cursor-default",
+          current ? "opacity-100" : "opacity-30"
+        )}
       >
-        <div
-          className="h-full bg-accent rounded-[3px] transition-[width] duration-400"
-          style={{ width: `${progress * 100}%` }}
-        />
+        {loading ? (
+          <div className="h-full w-1/3 bg-accent/70 rounded-[3px] animate-pulse" />
+        ) : (
+          <div
+            className="h-full bg-accent rounded-[3px] transition-[width] duration-1000 ease-linear"
+            style={{ width: `${ratio * 100}%` }}
+          />
+        )}
       </div>
       <div className="flex justify-between text-[11px] text-muted font-mono mt-[5px]">
-        <span>{fmtTime(progressMs)}</span>
-        <span>{fmtTime(nowPlaying?.durationMs ?? 0)}</span>
+        <span>{loading ? "finding audio…" : fmtTime(positionMs)}</span>
+        <span>{fmtTime(current ? durationMs : 0)}</span>
       </div>
     </div>
   );

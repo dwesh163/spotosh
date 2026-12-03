@@ -1,61 +1,53 @@
 "use client";
 
 import { Clock, GripVertical, ListMusic, X } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
+import { reorderQueue } from "@/actions/queue";
+import { Cover } from "@/components/track/cover";
 import { Button } from "@/components/ui/button";
-import { fmtTime } from "@/lib/utils";
-import { reorderQueue } from "@/services/music";
-import type { AppState, QueueItem } from "@/types/music";
+import { useMutation } from "@/hooks/mutation";
+import { cn, fmtTime } from "@/lib/utils";
+import type { QueueItem } from "@/types/music";
 
 type QueueListProps = {
-  state: AppState;
-  onRemoveFromQueue: (id: string) => void;
+  /** null until the first message from the server. */
+  queue: QueueItem[] | null;
+  onRemove: (id: string) => void;
 };
 
-export const QueueList = ({ state, onRemoveFromQueue }: QueueListProps) => {
-  const [items, setItems] = useState<QueueItem[]>(state.queue);
+export const QueueList = ({ queue, onRemove }: QueueListProps) => {
+  const [items, setItems] = useState<QueueItem[]>(queue ?? []);
   const dragIndex = useRef<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const [dragOver, setDragOver] = useState<number | null>(null);
+  const { run: reorder } = useMutation(reorderQueue);
 
+  // Follow the server, except while the user is dragging a row.
   useEffect(() => {
-    if (!dragging) setItems(state.queue);
-  }, [state.queue, dragging]);
+    if (!dragging && queue) setItems(queue);
+  }, [queue, dragging]);
 
-  const onDragStart = (i: number) => {
-    setDragging(true);
-    dragIndex.current = i;
+  const endDrag = () => {
+    setDragOver(null);
+    setDragging(false);
+    dragIndex.current = null;
   };
 
-  const onDragOver = (e: React.DragEvent, i: number) => {
-    e.preventDefault();
-    setDragOver(i);
-  };
-
-  const onDrop = (e: React.DragEvent, dropI: number) => {
+  const onDrop = async (e: React.DragEvent, dropIndex: number) => {
     e.preventDefault();
     const from = dragIndex.current;
-    if (from === null || from === dropI) {
-      setDragOver(null);
-      setDragging(false);
-      return;
-    }
+    endDrag();
+    if (from === null || from === dropIndex) return;
+
+    const previous = items;
     const next = [...items];
     const [moved] = next.splice(from, 1);
-    next.splice(dropI, 0, moved);
+    if (!moved) return;
+    next.splice(dropIndex, 0, moved);
     setItems(next);
-    setDragOver(null);
-    setDragging(false);
-    dragIndex.current = null;
-    reorderQueue(next.map((i) => i.id));
-  };
-
-  const onDragEnd = () => {
-    setDragOver(null);
-    setDragging(false);
-    dragIndex.current = null;
+    const result = await reorder(next.map((item) => item.id));
+    if (!result.ok) setItems(previous);
   };
 
   return (
@@ -75,7 +67,7 @@ export const QueueList = ({ state, onRemoveFromQueue }: QueueListProps) => {
         </Link>
       </div>
 
-      {items.length === 0 && (
+      {queue && items.length === 0 && (
         <div className="flex flex-col items-center justify-center gap-3 py-10 text-muted animate-fade-up">
           <ListMusic size={38} strokeWidth={1} />
           <p className="text-sm">Queue is empty</p>
@@ -89,11 +81,20 @@ export const QueueList = ({ state, onRemoveFromQueue }: QueueListProps) => {
           <div
             key={item.id}
             draggable
-            onDragStart={() => onDragStart(i)}
-            onDragOver={(e) => onDragOver(e, i)}
+            onDragStart={() => {
+              setDragging(true);
+              dragIndex.current = i;
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(i);
+            }}
             onDrop={(e) => onDrop(e, i)}
-            onDragEnd={onDragEnd}
-            className="q-row group flex items-center gap-3 p-[9px_10px] rounded-[11px] transition-colors"
+            onDragEnd={endDrag}
+            className={cn(
+              "q-row group flex items-center gap-3 p-[9px_10px] rounded-[11px] transition-colors",
+              !dragging && "animate-slide-right"
+            )}
             style={
               dragging
                 ? {
@@ -101,23 +102,17 @@ export const QueueList = ({ state, onRemoveFromQueue }: QueueListProps) => {
                     background: dragOver === i ? "rgba(181,255,71,0.05)" : undefined,
                     opacity: dragIndex.current === i ? 0.4 : 1,
                   }
-                : {
-                    animation: "slide-right 0.25s ease forwards",
-                    animationDelay: `${i * 0.04}s`,
-                    opacity: 0,
-                  }
+                : undefined
             }
           >
             <GripVertical
               size={13}
               className="text-muted opacity-0 group-hover:opacity-100 transition-opacity cursor-grab shrink-0"
             />
-            <Image
+            <Cover
               src={item.artwork}
-              alt={item.album}
-              width={40}
-              height={40}
-              className="rounded-lg object-cover shrink-0"
+              alt={item.album || item.title}
+              className="w-10 h-10 rounded-lg object-cover shrink-0"
             />
             <div className="flex-1 min-w-0">
               <p className="text-[13px] font-semibold overflow-hidden whitespace-nowrap text-ellipsis">
@@ -149,7 +144,8 @@ export const QueueList = ({ state, onRemoveFromQueue }: QueueListProps) => {
               <Button
                 variant="icon"
                 size="icon-sm"
-                onClick={() => onRemoveFromQueue(item.id)}
+                onClick={() => onRemove(item.id)}
+                aria-label={`Remove ${item.title}`}
                 className="opacity-0 group-hover:opacity-100 transition-opacity"
               >
                 <X size={12} />

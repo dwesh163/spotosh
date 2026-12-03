@@ -5,11 +5,11 @@ import { Fragment } from "react";
 import type { QueueItem } from "@/types/music";
 
 type TrackInfoProps = {
-  nowPlaying: QueueItem | null;
+  current: QueueItem | null;
 };
 
-export const TrackInfo = ({ nowPlaying }: TrackInfoProps) => {
-  if (!nowPlaying)
+export const TrackInfo = ({ current }: TrackInfoProps) => {
+  if (!current)
     return (
       <div className="min-h-12">
         <div className="h-[18px] w-[65%] bg-muted-2 rounded-[5px] mb-2" />
@@ -20,23 +20,23 @@ export const TrackInfo = ({ nowPlaying }: TrackInfoProps) => {
   return (
     <div className="min-h-12 animate-fade-up">
       <p className="text-[19px] font-extrabold mb-1 leading-[1.2] overflow-hidden whitespace-nowrap text-ellipsis">
-        {nowPlaying.title}
+        {current.title}
       </p>
       <p className="text-[13px] text-muted overflow-hidden whitespace-nowrap text-ellipsis">
         <Link
-          href={`/artist/${encodeURIComponent(nowPlaying.artist)}`}
+          href={`/artist/${encodeURIComponent(current.artist)}`}
           className="text-inherit no-underline hover:opacity-70 transition-opacity"
         >
-          {nowPlaying.artist}
+          {current.artist}
         </Link>
-        {nowPlaying.album && (
+        {current.album && (
           <Fragment>
             <span className="opacity-50"> · </span>
             <Link
-              href={`/album/${encodeURIComponent(nowPlaying.album)}/${encodeURIComponent(nowPlaying.artist)}`}
+              href={`/album/${encodeURIComponent(current.album)}/${encodeURIComponent(current.artist)}`}
               className="text-inherit no-underline opacity-65 hover:opacity-45 transition-opacity"
             >
-              {nowPlaying.album}
+              {current.album}
             </Link>
           </Fragment>
         )}

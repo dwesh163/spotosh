@@ -1,7 +1,18 @@
 import { Disc3 } from "lucide-react";
-import { signInWithGitHub } from "./actions";
+import { signInWithGitHub } from "@/actions/auth";
 
-export default function LoginPage() {
+const ERRORS: Record<string, string> = {
+  AccessDenied: "This GitHub account is not allowed to use Spotosh.",
+};
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
+  const errorMessage = error ? (ERRORS[error] ?? "Sign-in failed. Please try again.") : null;
+
   return (
     <div className="h-screen flex bg-bg font-display overflow-hidden">
       {/* Left decorative panel */}
@@ -73,9 +84,15 @@ export default function LoginPage() {
               </button>
             </form>
 
-            <p className="text-xs text-muted text-center opacity-50">
-              Access is restricted to authorized users only.
-            </p>
+            {errorMessage ? (
+              <p role="alert" className="text-xs text-[#ff9a9a] text-center">
+                {errorMessage}
+              </p>
+            ) : (
+              <p className="text-xs text-muted text-center opacity-50">
+                Access is restricted to authorized users only.
+              </p>
+            )}
           </div>
         </div>
       </div>

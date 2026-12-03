@@ -1,76 +1,67 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { useControls } from "@/hooks/use-controls";
-import { usePlayer } from "@/hooks/use-player";
-import { Artwork } from "./artwork";
-import { PlayerControls } from "./controls";
-import { Progress } from "./progress";
-import { TrackInfo } from "./track-info";
-import { VolumeControl } from "./volume";
+import { useCallback } from "react";
+import { Artwork } from "@/components/player/artwork";
+import { PlayerControls } from "@/components/player/controls";
+import { Progress } from "@/components/player/progress";
+import { StatusLine } from "@/components/player/status";
+import { TrackInfo } from "@/components/player/track-info";
+import { VolumeControl } from "@/components/player/volume";
+import { useControls } from "@/hooks/controls";
+import { usePlayer } from "@/hooks/player";
 
 export const LeftPanel = () => {
-  const state = usePlayer();
-  const { sendControl, error } = useControls();
-  const [muted, setMuted] = useState(false);
+  const { state, connection } = usePlayer();
+  const { send } = useControls();
 
-  const togglePlay = useCallback(
-    () => sendControl({ action: state.isPlaying ? "pause" : "resume" }),
-    [sendControl, state.isPlaying]
+  const current = state?.current ?? null;
+  const loading = state?.status === "loading";
+  const queued = state?.queue.length ?? 0;
+
+  const togglePlay = useCallback(() => {
+    if (!state) return;
+    // Idle with a queue: "play" starts it. Otherwise it follows what the user last asked for.
+    send({ action: !state.current || state.paused ? "resume" : "pause" });
+  }, [send, state]);
+
+  const skipNext = useCallback(() => send({ action: "skip" }), [send]);
+  const skipBack = useCallback(() => send({ action: "back" }), [send]);
+  const seek = useCallback((seconds: number) => send({ action: "seek", value: seconds }), [send]);
+  const setVolume = useCallback((value: number) => send({ action: "volume", value }), [send]);
+  const toggleMute = useCallback(
+    () => send({ action: "mute", value: !state?.muted }),
+    [send, state?.muted]
   );
-
-  const skipNext = useCallback(() => sendControl({ action: "skip" }), [sendControl]);
-  const skipBack = useCallback(() => sendControl({ action: "back" }), [sendControl]);
-
-  const handleVolume = useCallback(
-    (val: number) => {
-      setMuted(val === 0);
-      sendControl({ action: "volume", value: val });
-    },
-    [sendControl]
-  );
-
-  const toggleMute = useCallback(() => {
-    const next = !muted;
-    setMuted(next);
-    sendControl({ action: "volume", value: next ? 0 : state.volume });
-  }, [muted, sendControl, state.volume]);
-
-  const handleSeek = useCallback(
-    (ratio: number) => {
-      if (!state.nowPlaying) return;
-      sendControl({ action: "seek", value: ratio * (state.nowPlaying.durationMs / 1000) });
-    },
-    [sendControl, state.nowPlaying]
-  );
+  const dismissError = useCallback(() => send({ action: "dismiss-error" }), [send]);
 
   return (
     <div className="left-panel w-[380px] shrink-0 flex flex-col p-6 gap-[18px] border-r border-outline overflow-y-auto">
-      <Artwork nowPlaying={state.nowPlaying} isPlaying={state.isPlaying} />
-      <TrackInfo nowPlaying={state.nowPlaying} />
-      <Progress nowPlaying={state.nowPlaying} progressMs={state.progressMs} onSeek={handleSeek} />
+      <Artwork current={current} playing={state?.status === "playing"} />
+      <TrackInfo current={current} />
+      <Progress
+        current={current}
+        loading={loading}
+        positionMs={state?.positionMs ?? 0}
+        durationMs={state?.durationMs ?? 0}
+        onSeek={seek}
+      />
       <PlayerControls
-        nowPlaying={state.nowPlaying}
-        isPlaying={state.isPlaying}
+        hasTrack={!!current || queued > 0}
+        wantsPlay={!!current && !state?.paused}
+        loading={loading}
+        canSkipBack={!!state && (state.canGoBack || !!current)}
+        canSkipNext={!!current || queued > 0}
         onTogglePlay={togglePlay}
         onSkipBack={skipBack}
         onSkipNext={skipNext}
       />
       <VolumeControl
-        volume={state.volume}
-        muted={muted}
-        onVolumeChange={handleVolume}
+        volume={state?.volume ?? 0}
+        muted={state?.muted ?? false}
+        onVolumeChange={setVolume}
         onToggleMute={toggleMute}
       />
-      <div className="min-h-4 text-center">
-        {error ? (
-          <p className="text-[10px] text-[#ff6b6b] font-mono">✕ {error}</p>
-        ) : (
-          <p className="text-[10px] text-muted opacity-50 font-mono">
-            {state.connected ? `mpv · ipc ok · ${state.userCount} online` : "connecting…"}
-          </p>
-        )}
-      </div>
+      <StatusLine state={state} connection={connection} onDismissError={dismissError} />
     </div>
   );
 };

@@ -1,38 +1,19 @@
-export type Track = {
-  trackId: number;
-  trackName: string;
-  artistName: string;
-  collectionName: string;
-  artworkUrl100: string;
-  previewUrl: string;
-  trackTimeMillis: number;
-};
+import type { z } from "zod";
+import type {
+  historyItemSchema,
+  playerErrorSchema,
+  playerStateSchema,
+  progressSchema,
+  queueItemSchema,
+} from "@/validations/player";
+import type { trackSchema } from "@/validations/track";
 
-export type QueueItem = {
-  id: string;
-  trackId: number;
-  title: string;
-  artist: string;
-  album: string;
-  artwork: string;
-  durationMs: number;
-  addedAt: number;
-};
-
-export type AppState = {
-  queue: QueueItem[];
-  nowPlaying: QueueItem | null;
-  isPlaying: boolean;
-  progressMs: number;
-  volume: number;
-  connected: boolean;
-  userCount: number;
-  canGoBack: boolean;
-};
-
-export type HistoryItem = QueueItem & {
-  playedAt: number;
-};
+export type Track = z.infer<typeof trackSchema>;
+export type QueueItem = z.infer<typeof queueItemSchema>;
+export type HistoryItem = z.infer<typeof historyItemSchema>;
+export type PlayerError = z.infer<typeof playerErrorSchema>;
+export type PlayerState = z.infer<typeof playerStateSchema>;
+export type Progress = z.infer<typeof progressSchema>;
 
 export type GenrePreset = {
   label: string;

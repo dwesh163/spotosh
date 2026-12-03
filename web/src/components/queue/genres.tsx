@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { GENRE_PRESETS } from "@/lib/constants";
+import { GENRE_PRESETS } from "@/constants/genres";
 import type { GenrePreset } from "@/types/music";
 
 type GenreChipsProps = {
