@@ -9,7 +9,7 @@
 # The remote .env (secrets) is never touched by this script.
 set -euo pipefail
 
-HOST="${DEPLOY_HOST:-spotish@128.178.116.76}"
+HOST="${DEPLOY_HOST:-spotish@mb827ebd563f1.dyn.epfl.ch}"
 DIR="${DEPLOY_DIR:-/srv/spotosh}"
 IMAGE_PREFIX="${IMAGE_PREFIX:-ghcr.io/dwesh163/spotosh}"
 
@@ -91,7 +91,7 @@ done
 
 if ! remote "test -f '${DIR}/.env'"; then
   echo "warning: no ${DIR}/.env on the host. The stack needs AUTH_URL, AUTH_SECRET," >&2
-  echo "         AUTH_GITHUB_ID, AUTH_GITHUB_SECRET and LASTFM_API_KEY (see README.md)" >&2
+  echo "         AUTH_GITHUB_ID and AUTH_GITHUB_SECRET (see README.md)" >&2
 fi
 
 echo "--- images in ${DIR}/docker-compose.yml:"

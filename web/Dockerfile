@@ -19,7 +19,6 @@ RUN MUSIC_SERVER_URL=http://localhost:4000 \
     AUTH_URL=http://localhost:3000 \
     AUTH_GITHUB_ID=build \
     AUTH_GITHUB_SECRET=build \
-    LASTFM_API_KEY=build \
     node node_modules/.bin/next build
 
 FROM node:26-slim AS runner
