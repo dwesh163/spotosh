@@ -6,6 +6,7 @@ A shared music player. Anyone signed in to the web app can search for tracks, qu
 
 - **Search and browse** – tracks, artist top tracks and album tracklists, powered by Deezer
 - **Genre and chart presets** – one-click queueing of Top 50 playlists and genre charts
+- **Spin the wheel** – for when you don't know what to listen to: the wheel lands on a genre or a mood and picks a random track from that Deezer radio
 - **Recommendations** – suggestions based on what was played, from Deezer's artist radio, and an automatic "radio" that fills an empty queue
 - **Shared queue** – add, remove and reorder tracks; everyone sees the same state
 - **Real-time sync** – playback state is pushed to every connected client over Server-Sent Events, including the number of listeners
@@ -202,15 +203,15 @@ spotosh/
 │   └── src/
 │       ├── app/
 │       │   ├── (auth)/login/    GitHub sign-in page
-│       │   ├── (app)/           Authenticated pages: home, history, artist, album
-│       │   └── api/             Route handlers: search, genre, playlist, similar,
+│       │   ├── (app)/           Authenticated pages: home, spin, history, artist, album
+│       │   └── api/             Route handlers: search, genre, playlist, radio, similar,
 │       │                        events (SSE proxy), NextAuth
 │       ├── actions/             Server actions: player controls, queue, history, auth
 │       ├── services/            deezer, playback (reads from the music server)
 │       ├── providers/           PlayerProvider: the one SSE connection, shared by the UI
-│       ├── hooks/               player, controls, mutation, search, recommendations
-│       ├── components/          player, queue, home, history, track, ui
-│       ├── constants/           typed errors, user-facing messages, genre presets
+│       ├── hooks/               player, controls, mutation, search, recommendations, spin
+│       ├── components/          player, queue, home, history, track, wheel, ui
+│       ├── constants/           typed errors, user-facing messages, genre presets, wheel
 │       ├── validations/         zod schemas shared by actions, routes and the SSE client
 │       ├── lib/                 api client, auth, action/route/load helpers, utils
 │       └── proxy.ts             Requires a session on every route but login and /api/auth
