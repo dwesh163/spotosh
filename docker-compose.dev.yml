@@ -1,6 +1,6 @@
 services:
     web:
-        image: oven/bun:1
+        image: oven/bun:1.4
         working_dir: /app
         command: sh -c "bun install && bun run dev"
         dns:
@@ -20,13 +20,14 @@ services:
             - AUTH_GITHUB_ID=${AUTH_GITHUB_ID}
             - AUTH_GITHUB_SECRET=${AUTH_GITHUB_SECRET}
             - LASTFM_API_KEY=${LASTFM_API_KEY}
+            - ALLOWED_USERNAMES=${ALLOWED_USERNAMES:-}
         depends_on:
             - server
 
     server:
-        image: oven/bun:1
+        image: oven/bun:1.4
         working_dir: /app
-        command: sh -c "bun install && bun --watch src/index.mjs"
+        command: sh -c "bun install && bun --watch src/index.ts"
         ports:
             - "4000:4000"
         volumes:

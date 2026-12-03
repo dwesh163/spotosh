@@ -1,5 +1,8 @@
 services:
     web:
+        # `image` is what the deployed host pulls (deploy.sh pins the tag to web/package.json);
+        # `build` is for building locally with `docker compose up --build`.
+        image: ghcr.io/dwesh163/spotosh/web:latest
         build:
             context: ./web
         dns:
@@ -15,13 +18,16 @@ services:
             - AUTH_GITHUB_ID=${AUTH_GITHUB_ID}
             - AUTH_GITHUB_SECRET=${AUTH_GITHUB_SECRET}
             - LASTFM_API_KEY=${LASTFM_API_KEY}
+            - ALLOWED_USERNAMES=${ALLOWED_USERNAMES:-}
         volumes:
             - spotosh-logs:/app/logs
         depends_on:
-            - server
+            server:
+                condition: service_healthy
         restart: unless-stopped
 
     server:
+        image: ghcr.io/dwesh163/spotosh/server:latest
         build:
             context: ./server
         expose:
@@ -39,6 +45,16 @@ services:
             - PORT=4000
             - PULSE_SERVER=unix:${XDG_RUNTIME_DIR:-/run/user/1000}/pulse/native
             - PULSE_COOKIE=/root/.config/pulse/cookie
+            # Optional: a cookies.txt exported from a logged-in browser, for when YouTube asks
+            # the server to prove it is not a bot. Put the file in the data volume.
+            - YTDLP_COOKIES_FILE=${YTDLP_COOKIES_FILE:-}
+        # /health answers as soon as the HTTP server is up, even while mpv is still starting.
+        healthcheck:
+            test: ["CMD", "curl", "-fsS", "http://localhost:4000/health"]
+            interval: 10s
+            timeout: 3s
+            retries: 5
+            start_period: 10s
         restart: unless-stopped
         devices:
             - /dev/snd:/dev/snd
