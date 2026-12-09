@@ -1,23 +1,37 @@
 "use client";
 
 import { Disc3 } from "lucide-react";
-import Image from "next/image";
-import { usePlayer } from "@/hooks/use-player";
-import { bigArt, fmtTime } from "@/lib/utils";
+import { Cover } from "@/components/track/cover";
+import { usePlayer } from "@/hooks/player";
+import { fmtTime } from "@/lib/utils";
 
+/** Read-only now-playing screen for a dedicated display (the host's kiosk). No sign-in. */
 export default function DisplayPage() {
-  const { nowPlaying, queue, progressMs, isPlaying, connected } = usePlayer();
-  const next = queue[0] ?? null;
-  const progress = nowPlaying ? Math.min(1, progressMs / (nowPlaying.durationMs || 30_000)) : 0;
+  const { state, connection } = usePlayer();
+  const current = state?.current ?? null;
+  const next = state?.queue[0] ?? null;
+  const positionMs = state?.positionMs ?? 0;
+  const durationMs = state?.durationMs || current?.durationMs || 0;
+  const progress = current && durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
+
+  const label = current
+    ? state?.status === "loading"
+      ? "Chargement…"
+      : state?.paused
+        ? "En pause"
+        : "En cours"
+    : connection === "live"
+      ? "Rien en lecture"
+      : "Connexion…";
 
   return (
     <div className="relative h-[100dvh] w-screen overflow-hidden bg-bg font-display text-foreground flex flex-col p-[4vmin] gap-[4vmin]">
-      {nowPlaying && (
+      {current?.artwork && (
         <div
           aria-hidden
           className="absolute inset-[-10%] bg-cover bg-center pointer-events-none"
           style={{
-            backgroundImage: `url(${bigArt(nowPlaying.artwork)})`,
+            backgroundImage: `url(${current.artwork})`,
             filter: "blur(60px)",
             opacity: 0.35,
           }}
@@ -26,15 +40,13 @@ export default function DisplayPage() {
 
       <section className="relative flex-1 min-h-0 flex items-center gap-[5vmin] portrait:flex-col portrait:justify-center portrait:text-center">
         <div className="relative h-full max-h-full aspect-square portrait:h-auto portrait:w-full portrait:max-w-[70vh] rounded-[3vmin] overflow-hidden bg-card shrink-0 shadow-2xl">
-          {nowPlaying ? (
-            <Image
-              key={nowPlaying.id}
-              src={bigArt(nowPlaying.artwork)}
-              alt={nowPlaying.album}
-              fill
-              priority
-              sizes="60vmin"
-              className="object-cover animate-pop-in"
+          {current ? (
+            <Cover
+              key={current.id}
+              src={current.artwork}
+              alt={current.album || current.title}
+              iconSize={96}
+              className="absolute inset-0 w-full h-full object-cover animate-pop-in"
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-muted">
@@ -44,22 +56,14 @@ export default function DisplayPage() {
         </div>
 
         <div className="min-w-0 flex-1 portrait:flex-none portrait:w-full flex flex-col justify-center gap-[2vmin]">
-          <p className="text-[2.6vmin] font-mono uppercase tracking-[0.2em] text-accent">
-            {nowPlaying
-              ? isPlaying
-                ? "En cours"
-                : "En pause"
-              : connected
-                ? "Rien en lecture"
-                : "Connexion…"}
-          </p>
+          <p className="text-[2.6vmin] font-mono uppercase tracking-[0.2em] text-accent">{label}</p>
           <h1
-            key={nowPlaying?.id}
+            key={current?.id}
             className="text-[8vmin] font-extrabold leading-[1.05] line-clamp-2 break-words animate-fade-up"
           >
-            {nowPlaying?.title ?? "—"}
+            {current?.title ?? "—"}
           </h1>
-          <p className="text-[4.5vmin] text-muted truncate">{nowPlaying?.artist ?? ""}</p>
+          <p className="text-[4.5vmin] text-muted truncate">{current?.artist ?? ""}</p>
 
           <div className="mt-[2vmin]">
             <div className="h-[1.2vmin] rounded-full bg-muted-2 overflow-hidden">
@@ -69,8 +73,8 @@ export default function DisplayPage() {
               />
             </div>
             <div className="flex justify-between text-[2.6vmin] text-muted font-mono mt-[1vmin]">
-              <span>{fmtTime(progressMs)}</span>
-              <span>{fmtTime(nowPlaying?.durationMs ?? 0)}</span>
+              <span>{fmtTime(current ? positionMs : 0)}</span>
+              <span>{fmtTime(current ? durationMs : 0)}</span>
             </div>
           </div>
         </div>
@@ -82,15 +86,12 @@ export default function DisplayPage() {
         </span>
         {next ? (
           <>
-            <div className="relative h-[11vmin] w-[11vmin] rounded-[1.5vmin] overflow-hidden bg-card shrink-0">
-              <Image
-                src={next.artwork}
-                alt={next.album}
-                fill
-                sizes="15vmin"
-                className="object-cover"
-              />
-            </div>
+            <Cover
+              src={next.artwork}
+              alt={next.album || next.title}
+              iconSize={32}
+              className="h-[11vmin] w-[11vmin] rounded-[1.5vmin] object-cover shrink-0"
+            />
             <div key={next.id} className="min-w-0 animate-fade-up">
               <p className="text-[4.2vmin] font-bold leading-tight truncate">{next.title}</p>
               <p className="text-[3.2vmin] text-muted truncate">{next.artist}</p>
