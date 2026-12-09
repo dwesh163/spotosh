@@ -132,17 +132,27 @@ Useful scripts (the same names exist in `web/` and `server/` unless noted):
 
 ### Deploy
 
-`deploy.sh` deploys the images that CI built for the versions in `web/package.json` and `server/package.json`:
+`deploy.sh` deploys the images that CI built for the versions in `web/package.json` and `server/package.json` to the Raspberry Pi:
 
 ```bash
-./deploy.sh --dry-run      # show the host setup, compose file and env variables that would be sent
-./deploy.sh                # tune the host, upload the compose file pinned to the local versions, pull and restart
-./deploy.sh --skip-setup   # same, without the host tuning
+./deploy.sh --dry-run      # local checks, and what would be sent, without touching the host
+./deploy.sh                # tune the host, upload the config, pull, restart and verify
+./deploy.sh --reboot       # same, and reboot the host if a boot setting changed
+./deploy.sh --skip-setup   # without the host tuning
+./deploy.sh --no-kiosk     # without the kiosk on the Pi's screen
+./deploy.sh --help
 ```
 
-The compose file is uploaded on every deploy (without the `build:` blocks), with its image tags pinned to the local versions. If a local `.env.production` exists (it is gitignored), it replaces the host's `.env`, readable by root only; otherwise the host's `.env` is left alone. Push the `[version]` commit and wait for the pipeline to finish before deploying: the images only exist once CI has pushed them. `DEPLOY_HOST` and `DEPLOY_DIR` override the target, `ENV_FILE` the local env file.
+Push the `[version]` commit and wait for the pipeline to finish before deploying: the images only exist once CI has pushed them. Each run:
 
-The host is a Raspberry Pi 3 (1 GB of RAM, SD card). Before deploying, the script tunes it, idempotently: Docker if missing, compressed swap in RAM (zram, lz4), earlyoom to kill the biggest process before the system freezes, `snapd`, `ModemManager`, `packagekit` and `multipathd` masked, automatic updates moved to the night, a capped journal and `gpu_mem=32` (this one needs a reboot). The compose file gives each service a memory limit and rotated logs.
+1. **Checks locally** the tools, the versions, `.env.production` (every required variable set, no placeholder) and that both images are published on GHCR.
+2. **Tunes the host**, idempotently: Docker if missing, compressed swap in RAM (zram, lz4) instead of DietPi's swap file on the SD card, earlyoom, no desktop or display manager, unused services masked, automatic updates at night, a capped journal, `gpu_mem=32` and the memory cgroup that Docker needs for `mem_limit` (these two need a reboot).
+3. **Shows the app on the screen** with [cog](https://github.com/Igalia/cog), a WPE WebKit browser that draws straight to the screen (DRM/KMS) without X or a compositor, in a fraction of Chromium's memory. It opens `http://localhost:3000/display` once the app answers (`KIOSK_URL` to change it).
+4. **Uploads** the compose file (without the `build:` blocks, image tags pinned to the local versions, diff shown) and `.env.production` as the host's `.env`, readable by root only. Without a local `.env.production`, the host's `.env` is kept.
+5. **Pulls and restarts** the stack, one image at a time to spare the SD card.
+6. **Verifies** that every container runs the expected image and is healthy, and that `/display` answers 200 from the host, then shows memory, swap and disk use.
+
+`DEPLOY_HOST` and `DEPLOY_DIR` override the target, `ENV_FILE` the local env file, `HEALTH_TIMEOUT` the time allowed for the stack to start. Output is colored on a terminal, unless `NO_COLOR` is set.
 
 ## Configuration
 
