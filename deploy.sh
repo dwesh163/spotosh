@@ -12,7 +12,7 @@
 set -euo pipefail
 
 ENV_FILE="${ENV_FILE:-.env.production}"
-HOST="${DEPLOY_HOST:-spotosh@mb827ebd563f1.dyn.epfl.ch}"
+HOST="${DEPLOY_HOST:-root@mb827ebfe0935.dyn.epfl.ch}"
 DIR="${DEPLOY_DIR:-/srv/spotosh}"
 IMAGE_PREFIX="${IMAGE_PREFIX:-ghcr.io/dwesh163/spotosh}"
 
@@ -27,6 +27,9 @@ for arg in "$@"; do
 done
 
 cd "$(dirname "$0")"
+
+# The screen of the host shows /display (public, no sign-in) in a Chromium kiosk.
+KIOSK_URL="${KIOSK_URL:-http://localhost:3000/display}"
 
 version_of() {
   jq -er .version "$1/package.json" || { echo "no version in $1/package.json" >&2; exit 1; }
@@ -147,7 +150,19 @@ Persistent=false
 EOF
 if $changed; then
   systemctl daemon-reload
-  systemctl restart apt-daily.timer apt-daily-upgrade.timer
+  for timer in apt-daily.timer apt-daily-upgrade.timer; do
+    # DietPi masks them and checks for updates itself: nothing to restart then.
+    [[ "$(systemctl is-enabled "$timer" 2>/dev/null)" == masked ]] || systemctl restart "$timer"
+  done
+fi
+
+# DietPi puts a swap file on the SD card. With zram in place it only adds SD writes, and it
+# hides memory pressure from earlyoom until the card is thrashing.
+if [[ -x /boot/dietpi/func/dietpi-set_swapfile ]] \
+   && swapon --show=NAME --noheadings | grep -q zram \
+   && swapon --show=NAME --noheadings | grep -qv zram; then
+  echo "- SD card swap file off"
+  /boot/dietpi/func/dietpi-set_swapfile 0 >/dev/null
 fi
 
 # The journal stays on disk (it is what explains a freeze after the reboot), but capped, and
@@ -162,26 +177,58 @@ then
   systemctl restart systemd-journald
 fi
 
-# The GPU only needs enough memory for the firmware and audio: 32 MB instead of the default 76.
-# (Not 16: that switches to the cut-down firmware, which can break the KMS display/HDMI audio.)
+# The GPU only needs enough memory for the firmware: 32 MB instead of the default 76. With the
+# KMS driver, the display and Chromium draw from CMA, not from this. (Not 16: that switches to
+# the cut-down firmware, which can break the KMS display and HDMI audio.)
+# gpu_mem_<ram size>= lines win over gpu_mem=, so they go too.
 echo "- gpu memory"
 CONFIG=/boot/firmware/config.txt
-if [[ -f "$CONFIG" ]] && ! grep -qE '^gpu_mem=32$' "$CONFIG"; then
-  sed -i -E '/^gpu_mem=/d' "$CONFIG"
+if [[ -f "$CONFIG" ]] && { ! grep -qE '^gpu_mem=32$' "$CONFIG" || grep -qE '^gpu_mem_[0-9]+=' "$CONFIG"; }; then
+  sed -i -E '/^gpu_mem(_[0-9]+)?=/d' "$CONFIG"
   printf '\n[all]\ngpu_mem=32\n' >> "$CONFIG"
   echo "  set gpu_mem=32 in $CONFIG"
   REBOOT_NEEDED=true
 fi
 
+# The Raspberry Pi firmware boots the kernel with cgroup_disable=memory: Docker then ignores the
+# mem_limit of each service. These two flags turn the memory controller back on.
+echo "- memory cgroup"
+CMDLINE=/boot/firmware/cmdline.txt
+if [[ -f "$CMDLINE" ]] && ! grep -q 'cgroup_enable=memory' "$CMDLINE"; then
+  sed -i '1s/$/ cgroup_enable=memory cgroup_memory=1/' "$CMDLINE"
+  echo "  enabled it in $CMDLINE"
+  REBOOT_NEEDED=true
+fi
+
+# Chromium in kiosk mode on the screen, through DietPi's own autostart (index 11: Chromium
+# without a desktop, started by root on tty1). The flags keep it to one renderer, no disk cache.
+if [[ -x /boot/dietpi/dietpi-autostart ]] && command -v chromium >/dev/null; then
+  echo "- chromium kiosk on ${KIOSK_URL}"
+  if ! grep -qxF "SOFTWARE_CHROMIUM_AUTOSTART_URL=${KIOSK_URL}" /boot/dietpi.txt; then
+    sed -i "s|^SOFTWARE_CHROMIUM_AUTOSTART_URL=.*|SOFTWARE_CHROMIUM_AUTOSTART_URL=${KIOSK_URL}|" /boot/dietpi.txt
+    echo "  set the kiosk URL in /boot/dietpi.txt"
+    REBOOT_NEEDED=true
+  fi
+  put /etc/chromium.d/spotosh <<'EOF' || true
+# Low-memory kiosk on a 1 GB Raspberry Pi (written by spotosh's deploy.sh).
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --renderer-process-limit=1 --disk-cache-size=1 --no-first-run --noerrdialogs --disable-session-crashed-bubble --disable-features=Translate,MediaRouter,OptimizationHints --check-for-update-interval=31536000"
+EOF
+  if [[ "$(cat /boot/dietpi/.dietpi-autostart_index 2>/dev/null)" != 11 ]]; then
+    /boot/dietpi/dietpi-autostart 11 >/dev/null
+    echo "  kiosk enabled at boot"
+    REBOOT_NEEDED=true
+  fi
+fi
+
 if $REBOOT_NEEDED; then
-  echo "NOTE: reboot the host once for the GPU memory change (sudo reboot)"
+  echo "NOTE: reboot the host to apply the boot changes above (sudo reboot)"
 fi
 SETUP
 )
 
 if $DRY_RUN; then
   if $SETUP; then
-    echo "--- host setup that would run as root:"
+    echo "--- host setup that would run as root (KIOSK_URL=${KIOSK_URL}):"
     echo "$HOST_SETUP"
   fi
   echo "--- compose that would be uploaded:"
@@ -205,7 +252,7 @@ upload() { remote "sudo sh -c 'umask ${2:-022} && cat > $1'"; }
 
 if $SETUP; then
   echo "--- host setup"
-  remote "sudo bash -s" <<< "$HOST_SETUP"
+  remote "sudo KIOSK_URL='${KIOSK_URL}' bash -s" <<< "$HOST_SETUP"
 fi
 
 remote "sudo mkdir -p '${DIR}'"
