@@ -1,3 +1,12 @@
+# Sized for a Raspberry Pi 3 (1 GB of RAM): each service has a memory limit, so a runaway
+# container is killed and restarted instead of freezing the whole host. Logs use the `local`
+# driver (compressed, rotated) to keep SD card writes small.
+x-logging: &logging
+    driver: local
+    options:
+        max-size: 5m
+        max-file: "2"
+
 services:
     web:
         # `image` is what the deployed host pulls (deploy.sh pins the tag to web/package.json);
@@ -18,6 +27,10 @@ services:
             - AUTH_GITHUB_ID=${AUTH_GITHUB_ID}
             - AUTH_GITHUB_SECRET=${AUTH_GITHUB_SECRET}
             - ALLOWED_USERNAMES=${ALLOWED_USERNAMES:-}
+            # Node otherwise sizes its heap for a much bigger machine and grows it lazily.
+            - NODE_OPTIONS=--max-old-space-size=160
+        mem_limit: 320m
+        logging: *logging
         volumes:
             - spotosh-logs:/app/logs
         depends_on:
@@ -54,6 +67,9 @@ services:
             timeout: 3s
             retries: 5
             start_period: 10s
+        # Bun + mpv + up to two yt-dlp extractions at once.
+        mem_limit: 400m
+        logging: *logging
         restart: unless-stopped
         devices:
             - /dev/snd:/dev/snd
