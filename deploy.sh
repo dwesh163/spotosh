@@ -98,7 +98,13 @@ swap-priority = 100
 EOF
 then
   systemctl daemon-reload
-  systemctl restart systemd-zram-setup@zram0.service || echo "  zram changes apply at the next boot"
+  # The device is set up by the setup service but only kept, and swapped on, by the swap unit:
+  # restarting the service alone formats it and tears it down again.
+  systemctl stop dev-zram0.swap 2>/dev/null || true
+  systemctl restart systemd-zram-setup@zram0.service && systemctl start dev-zram0.swap \
+    || echo "  zram changes apply at the next boot"
+elif ! swapon --show=NAME --noheadings | grep -q zram; then
+  systemctl start dev-zram0.swap || echo "  zram starts at the next boot"
 fi
 if put /etc/sysctl.d/90-spotosh.conf <<'EOF'
 # zram is cheap: swap to it before dropping program code that would be re-read from the SD card.
