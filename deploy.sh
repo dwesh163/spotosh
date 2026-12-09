@@ -339,6 +339,8 @@ Wants=network-online.target
 Conflicts=getty@tty1.service
 
 [Service]
+# Waits for a screen to be plugged in (cog cannot start without one), then for the app.
+ExecStartPre=/bin/sh -c 'until grep -qx connected /sys/class/drm/card*-HDMI-*/status 2>/dev/null; do sleep 10; done'
 ExecStartPre=/bin/sh -c 'until curl -fs -o /dev/null --max-time 5 ${KIOSK_URL}; do sleep 5; done'
 ExecStart=/usr/bin/cog --platform=drm ${KIOSK_URL}
 TimeoutStartSec=infinity
@@ -466,6 +468,14 @@ ok "web ${WEB_VERSION} and server ${SERVER_VERSION} pulled"
 
 step "Starting the stack"
 remote "${COMPOSE} up -d --remove-orphans --quiet-pull" 2>&1 | sed "s/^/    ${DIM}/; s/$/${RESET}/"
+
+# A container created while the kernel had no memory cgroup (before the reboot that enables it)
+# keeps no limit at all, and compose sees no change to apply: recreate it once the kernel can.
+if remote "grep -qw memory /sys/fs/cgroup/cgroup.controllers" \
+   && remote "${COMPOSE} ps -q | xargs -r sudo docker inspect -f '{{.HostConfig.Memory}}'" | grep -qx 0; then
+  info "containers created without their memory limit: recreating them"
+  remote "${COMPOSE} up -d --force-recreate --quiet-pull" 2>&1 | sed "s/^/    ${DIM}/; s/$/${RESET}/"
+fi
 
 # ── verification ──────────────────────────────────────────────────────────────────────────────
 step "Verifying"
