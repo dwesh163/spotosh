@@ -1,24 +1,30 @@
 #!/usr/bin/env bash
 # Deploys the images CI built for the versions in web/package.json and server/package.json.
 #
-#   ./deploy.sh             pin the remote docker-compose.yml to the local versions and restart
-#   ./deploy.sh --dry-run   show what would happen, without touching the host
+#   ./deploy.sh               tune the host, upload docker-compose.yml pinned to the local versions, restart
+#   ./deploy.sh --skip-setup  same, without the host tuning step
+#   ./deploy.sh --dry-run     show what would happen, without touching the host
 #
 # The host runs prebuilt images from GHCR (built by .github/workflows/build.yml when a version is
 # bumped on main), so push the [version] commit and wait for the pipeline before deploying.
-# The remote .env (secrets) is never touched by this script.
+# The remote .env (secrets) is replaced by the local .env.production when that file exists
+# (it is gitignored), and left alone otherwise.
 set -euo pipefail
 
-HOST="${DEPLOY_HOST:-spotish@mb827ebd563f1.dyn.epfl.ch}"
+ENV_FILE="${ENV_FILE:-.env.production}"
+HOST="${DEPLOY_HOST:-spotosh@mb827ebd563f1.dyn.epfl.ch}"
 DIR="${DEPLOY_DIR:-/srv/spotosh}"
 IMAGE_PREFIX="${IMAGE_PREFIX:-ghcr.io/dwesh163/spotosh}"
 
 DRY_RUN=false
-case "${1:-}" in
-  "") ;;
-  --dry-run) DRY_RUN=true ;;
-  *) echo "usage: $0 [--dry-run]" >&2; exit 2 ;;
-esac
+SETUP=true
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=true ;;
+    --skip-setup) SETUP=false ;;
+    *) echo "usage: $0 [--dry-run] [--skip-setup]" >&2; exit 2 ;;
+  esac
+done
 
 cd "$(dirname "$0")"
 
@@ -47,9 +53,145 @@ without_build() {
   '
 }
 
+# Host tuning, run as root on the host. Idempotent: every step checks before it changes anything.
+# The host is a Raspberry Pi 3 (1 GB of RAM, SD card): the goal is that memory pressure slows it
+# down instead of freezing it, and that it writes to the SD card as little as possible.
+HOST_SETUP=$(cat <<'SETUP'
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+APT=(apt-get -qq -o DPkg::Lock::Timeout=900)
+REBOOT_NEEDED=false
+
+# Writes stdin to $1 and returns 0 only when the content changed.
+put() {
+  local tmp; tmp="$(mktemp)"; cat > "$tmp"
+  if [[ -f "$1" ]] && cmp -s "$tmp" "$1"; then rm -f "$tmp"; return 1; fi
+  mkdir -p "$(dirname "$1")"; install -m 644 "$tmp" "$1"; rm -f "$tmp"; echo "  updated $1"
+}
+
+echo "- docker"
+if ! command -v docker >/dev/null; then
+  curl -fsSL https://get.docker.com | sh
+fi
+
+echo "- packages (zram, earlyoom)"
+missing=()
+for pkg in systemd-zram-generator earlyoom; do
+  dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+done
+if ((${#missing[@]})); then
+  "${APT[@]}" update
+  "${APT[@]}" install -y --no-install-recommends "${missing[@]}"
+fi
+
+# Compressed swap in RAM: no SD card writes, and about 2-3x more room before memory runs out.
+# lz4 rather than zstd: a bit less compression, much less CPU, so audio does not stutter.
+echo "- zram swap"
+if put /etc/systemd/zram-generator.conf <<'EOF'
+[zram0]
+zram-size = ram
+compression-algorithm = lz4
+swap-priority = 100
+EOF
+then
+  systemctl daemon-reload
+  systemctl restart systemd-zram-setup@zram0.service || echo "  zram changes apply at the next boot"
+fi
+if put /etc/sysctl.d/90-spotosh.conf <<'EOF'
+# zram is cheap: swap to it before dropping program code that would be re-read from the SD card.
+vm.swappiness = 100
+# zram has no seek cost, so read one page at a time.
+vm.page-cluster = 0
+EOF
+then
+  sysctl -q --system
+fi
+
+# Kills the biggest process before the kernel freezes. yt-dlp is preferred (the server retries it);
+# the system daemons are spared.
+echo "- earlyoom"
+if put /etc/default/earlyoom <<'EOF'
+EARLYOOM_ARGS="-m 5 -s 10 -r 0 --prefer (^|/)(yt-dlp|python3)$ --avoid (^|/)(systemd|sshd|sshd-session|dockerd|containerd|containerd-shim-runc-v2)$"
+EOF
+then
+  systemctl restart earlyoom
+fi
+systemctl enable --now earlyoom >/dev/null 2>&1
+
+# Services an audio box does not need, each of them holding RAM.
+echo "- unused services"
+for unit in snapd.service snapd.socket snapd.seeded.service ModemManager.service packagekit.service \
+            multipathd.service multipathd.socket; do
+  if systemctl cat "$unit" >/dev/null 2>&1 && [[ "$(systemctl is-enabled "$unit" 2>/dev/null)" != masked ]]; then
+    systemctl disable --now "$unit" >/dev/null 2>&1 || true
+    systemctl mask "$unit" >/dev/null 2>&1 && echo "  masked $unit"
+  fi
+done
+
+# Automatic updates stay on, but at night, and not all at once right after a boot.
+echo "- apt timers at night"
+changed=false
+put /etc/systemd/system/apt-daily.timer.d/spotosh.conf <<'EOF' && changed=true
+[Timer]
+OnCalendar=
+OnCalendar=*-*-* 03:00
+RandomizedDelaySec=30m
+Persistent=false
+EOF
+put /etc/systemd/system/apt-daily-upgrade.timer.d/spotosh.conf <<'EOF' && changed=true
+[Timer]
+OnCalendar=
+OnCalendar=*-*-* 04:00
+RandomizedDelaySec=30m
+Persistent=false
+EOF
+if $changed; then
+  systemctl daemon-reload
+  systemctl restart apt-daily.timer apt-daily-upgrade.timer
+fi
+
+# The journal stays on disk (it is what explains a freeze after the reboot), but capped, and
+# flushed less often.
+echo "- journald"
+if put /etc/systemd/journald.conf.d/spotosh.conf <<'EOF'
+[Journal]
+SystemMaxUse=64M
+SyncIntervalSec=5m
+EOF
+then
+  systemctl restart systemd-journald
+fi
+
+# The GPU only needs enough memory for the firmware and audio: 32 MB instead of the default 76.
+# (Not 16: that switches to the cut-down firmware, which can break the KMS display/HDMI audio.)
+echo "- gpu memory"
+CONFIG=/boot/firmware/config.txt
+if [[ -f "$CONFIG" ]] && ! grep -qE '^gpu_mem=32$' "$CONFIG"; then
+  sed -i -E '/^gpu_mem=/d' "$CONFIG"
+  printf '\n[all]\ngpu_mem=32\n' >> "$CONFIG"
+  echo "  set gpu_mem=32 in $CONFIG"
+  REBOOT_NEEDED=true
+fi
+
+if $REBOOT_NEEDED; then
+  echo "NOTE: reboot the host once for the GPU memory change (sudo reboot)"
+fi
+SETUP
+)
+
 if $DRY_RUN; then
-  echo "--- compose that would be uploaded if the host has none:"
+  if $SETUP; then
+    echo "--- host setup that would run as root:"
+    echo "$HOST_SETUP"
+  fi
+  echo "--- compose that would be uploaded:"
   without_build < docker-compose.yml | pin_versions
+  if [[ -f "$ENV_FILE" ]]; then
+    echo "--- ${ENV_FILE} would replace ${DIR}/.env (values hidden):"
+    sed -E 's/=.+/=<set>/' "$ENV_FILE"
+  else
+    echo "--- no ${ENV_FILE}: ${DIR}/.env would be left alone"
+  fi
   exit 0
 fi
 
@@ -58,44 +200,40 @@ CONTROL="$(mktemp -u "${TMPDIR:-/tmp}/deploy-ssh.XXXXXX")"
 SSH_OPTS=(-o ControlMaster=auto -o "ControlPath=${CONTROL}" -o ControlPersist=60)
 trap 'ssh "${SSH_OPTS[@]}" -O exit "$HOST" 2>/dev/null || true' EXIT
 remote() { ssh "${SSH_OPTS[@]}" "$HOST" "$@"; }
+# Writes stdin to a root-owned file on the host (scp cannot go through sudo).
+upload() { remote "sudo sh -c 'umask ${2:-022} && cat > $1'"; }
 
-remote "mkdir -p '${DIR}'"
-
-if remote "test -f '${DIR}/docker-compose.yml'"; then
-  echo "docker-compose.yml already on the host: updating the image versions"
-  TMP="$(mktemp)"
-  remote "cat '${DIR}/docker-compose.yml'" > "$TMP"
-  pin_versions < "$TMP" > "${TMP}.pinned"
-  if cmp -s "$TMP" "${TMP}.pinned"; then
-    echo "versions already up to date"
-  else
-    scp "${SSH_OPTS[@]}" -q "${TMP}.pinned" "${HOST}:${DIR}/docker-compose.yml"
-  fi
-  rm -f "$TMP" "${TMP}.pinned"
-else
-  echo "no docker-compose.yml on the host: copying it"
-  TMP="$(mktemp)"
-  without_build < docker-compose.yml | pin_versions > "$TMP"
-  scp "${SSH_OPTS[@]}" -q "$TMP" "${HOST}:${DIR}/docker-compose.yml"
-  rm -f "$TMP"
+if $SETUP; then
+  echo "--- host setup"
+  remote "sudo bash -s" <<< "$HOST_SETUP"
 fi
 
-# A compose file that does not reference our images would "deploy" nothing: stop instead.
-for service in web server; do
-  if ! remote "grep -qF '${IMAGE_PREFIX}/${service}:' '${DIR}/docker-compose.yml'"; then
-    echo "error: ${DIR}/docker-compose.yml has no '${IMAGE_PREFIX}/${service}:<tag>' image line" >&2
-    echo "       add one (or delete the file and run this script again to copy a fresh one)" >&2
-    exit 1
-  fi
-done
+remote "sudo mkdir -p '${DIR}'"
 
-if ! remote "test -f '${DIR}/.env'"; then
+COMPOSE="$(mktemp)"
+trap 'rm -f "$COMPOSE"; ssh "${SSH_OPTS[@]}" -O exit "$HOST" 2>/dev/null || true' EXIT
+without_build < docker-compose.yml | pin_versions > "$COMPOSE"
+if remote "cat '${DIR}/docker-compose.yml' 2>/dev/null" | cmp -s - "$COMPOSE"; then
+  echo "docker-compose.yml already up to date on the host"
+else
+  echo "uploading docker-compose.yml"
+  upload "${DIR}/docker-compose.yml" < "$COMPOSE"
+fi
+
+if [[ -f "$ENV_FILE" ]]; then
+  echo "copying ${ENV_FILE} to ${DIR}/.env"
+  upload "${DIR}/.env" 077 < "$ENV_FILE"
+elif ! remote "sudo test -f '${DIR}/.env'"; then
   echo "warning: no ${DIR}/.env on the host. The stack needs AUTH_URL, AUTH_SECRET," >&2
-  echo "         AUTH_GITHUB_ID and AUTH_GITHUB_SECRET (see README.md)" >&2
+  echo "         AUTH_GITHUB_ID and AUTH_GITHUB_SECRET (see README.md): put them in ${ENV_FILE}" >&2
 fi
 
 echo "--- images in ${DIR}/docker-compose.yml:"
 remote "grep -nE 'image:' '${DIR}/docker-compose.yml'"
 
-remote "cd '${DIR}' && docker compose pull && docker compose up -d --remove-orphans && docker compose ps"
+# The compose file mounts the PulseAudio socket and cookie of the SSH user: keep that user's HOME
+# and XDG_RUNTIME_DIR through sudo. One image at a time, so the SD card is not hammered by parallel
+# layer extraction; old images are removed afterwards to keep the card from filling up.
+remote "cd '${DIR}' && sudo env HOME=\"\$HOME\" XDG_RUNTIME_DIR=\"/run/user/\$(id -u)\" COMPOSE_PARALLEL_LIMIT=1 \
+  sh -c 'docker compose pull && docker compose up -d --remove-orphans && docker image prune -f >/dev/null && docker compose ps'"
 echo "deployed web ${WEB_VERSION} and server ${SERVER_VERSION}"

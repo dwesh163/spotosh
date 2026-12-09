@@ -135,11 +135,14 @@ Useful scripts (the same names exist in `web/` and `server/` unless noted):
 `deploy.sh` deploys the images that CI built for the versions in `web/package.json` and `server/package.json`:
 
 ```bash
-./deploy.sh --dry-run   # show the compose file that would be uploaded
-./deploy.sh             # pin the host's compose file to the local versions, pull and restart
+./deploy.sh --dry-run      # show the host setup, compose file and env variables that would be sent
+./deploy.sh                # tune the host, upload the compose file pinned to the local versions, pull and restart
+./deploy.sh --skip-setup   # same, without the host tuning
 ```
 
-If the host already has a `docker-compose.yml`, only its image tags are updated. If it has none, the local one is copied (without the `build:` blocks). The host's `.env` is never touched. Push the `[version]` commit and wait for the pipeline to finish before deploying: the images only exist once CI has pushed them. `DEPLOY_HOST` and `DEPLOY_DIR` override the target.
+The compose file is uploaded on every deploy (without the `build:` blocks), with its image tags pinned to the local versions. If a local `.env.production` exists (it is gitignored), it replaces the host's `.env`, readable by root only; otherwise the host's `.env` is left alone. Push the `[version]` commit and wait for the pipeline to finish before deploying: the images only exist once CI has pushed them. `DEPLOY_HOST` and `DEPLOY_DIR` override the target, `ENV_FILE` the local env file.
+
+The host is a Raspberry Pi 3 (1 GB of RAM, SD card). Before deploying, the script tunes it, idempotently: Docker if missing, compressed swap in RAM (zram, lz4), earlyoom to kill the biggest process before the system freezes, `snapd`, `ModemManager`, `packagekit` and `multipathd` masked, automatic updates moved to the night, a capped journal and `gpu_mem=32` (this one needs a reboot). The compose file gives each service a memory limit and rotated logs.
 
 ## Configuration
 
