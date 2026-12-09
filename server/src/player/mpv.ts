@@ -98,6 +98,10 @@ export class Mpv implements AudioEngine {
       `--volume=${config.mpv.initialVolume}`,
       // A stalled HTTP read must fail (and be retried by us), not hang forever.
       "--network-timeout=15",
+      // mpv buffers up to 150 MiB ahead and 50 MiB behind by default. 8 MiB is still several
+      // minutes of audio at YouTube bitrates, and keeps mpv small on a 1 GB host.
+      "--demuxer-max-bytes=8MiB",
+      "--demuxer-max-back-bytes=2MiB",
       "--msg-level=all=warn",
       `--input-ipc-server=${socket}`,
     ];
