@@ -8,22 +8,20 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 # ─── runner ──────────────────────────────────────────────────────────────────
 # Bun runs the server directly from the TypeScript sources: no build step.
 FROM oven/bun:1.4-slim AS runner
-ARG TARGETARCH
 WORKDIR /app
 
-# mpv plays the audio. ca-certificates + curl are only needed to fetch yt-dlp below.
+# mpv plays the audio. python3 runs yt-dlp (brotli: compressed responses). ca-certificates +
+# curl are needed to fetch yt-dlp below, and by yt-dlp for HTTPS.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends mpv ca-certificates curl \
+    && apt-get install -y --no-install-recommends mpv python3 python3-brotli ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 
-# yt-dlp is the standalone binary, not the pip package: it bundles what YouTube extraction needs
-# and can update itself in place (`yt-dlp -U`, run by the server), which is what keeps playback
-# working when YouTube changes. The release checksum is verified; "latest" is deliberate.
-RUN case "$TARGETARCH" in \
-      amd64) asset=yt-dlp_linux ;; \
-      arm64) asset=yt-dlp_linux_aarch64 ;; \
-      *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
-    esac \
+# yt-dlp is the zipapp release, run by the system python3, not the PyInstaller binary: that one
+# unpacks itself (tens of MB) into /tmp on every run, which is slow and wears the host's SD card.
+# Like the binary, the zipapp updates itself in place (`yt-dlp -U`, run by the server), which is
+# what keeps playback working when YouTube changes. The release checksum is verified; "latest"
+# is deliberate.
+RUN asset=yt-dlp \
     && base=https://github.com/yt-dlp/yt-dlp/releases/latest/download \
     && curl -fsSL "$base/$asset" -o "/tmp/$asset" \
     && curl -fsSL "$base/SHA2-256SUMS" -o /tmp/SHA2-256SUMS \
