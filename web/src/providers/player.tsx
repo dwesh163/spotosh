@@ -29,8 +29,17 @@ function parseJson(data: string): unknown {
   }
 }
 
-/** The single connection to the music server, shared by every component below it. */
-export function PlayerProvider({ children }: { children: ReactNode }) {
+/**
+ * The single connection to the music server, shared by every component below it. `src` is the
+ * event stream to follow: the signed-in one by default, the public one for /display.
+ */
+export function PlayerProvider({
+  children,
+  src = "/api/events",
+}: {
+  children: ReactNode;
+  src?: string;
+}) {
   const [state, setState] = useState<PlayerState | null>(null);
   const [connection, setConnection] = useState<Connection>("connecting");
   const lastEventAt = useRef(Date.now());
@@ -52,7 +61,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (disposed) return;
       clearTimeout(retryTimer);
       source?.close();
-      const next = new EventSource("/api/events");
+      const next = new EventSource(src);
       source = next;
 
       next.addEventListener("open", () => {
@@ -125,7 +134,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("online", wake);
       source?.close();
     };
-  }, []);
+  }, [src]);
 
   return <PlayerContext.Provider value={{ state, connection }}>{children}</PlayerContext.Provider>;
 }
