@@ -166,45 +166,47 @@ function DisplayControls({ lite, displayKey }: { lite: boolean; displayKey?: str
   const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
 
   return (
-    <div className="mt-[2vmin] flex flex-wrap items-center gap-[2.5vmin] portrait:justify-center">
-      <button
-        type="button"
-        className={button}
-        onClick={() => send({ action: "back" })}
-        disabled={!state || !(state.canGoBack || current)}
-        aria-label="Précédent"
-      >
-        <SkipBack />
-      </button>
-      <button
-        type="button"
-        className={cn(
-          button,
-          "h-[13vmin] w-[13vmin] bg-accent text-black [&_svg]:h-[6vmin] [&_svg]:w-[6vmin]"
-        )}
-        onClick={() => send({ action: !current || state?.paused ? "resume" : "pause" })}
-        disabled={!current && queued === 0}
-        aria-label={wantsPlay ? "Pause" : "Lecture"}
-      >
-        {loading && wantsPlay ? (
-          <Loader2 className="animate-spin-slow" />
-        ) : wantsPlay ? (
-          <Pause />
-        ) : (
-          <Play />
-        )}
-      </button>
-      <button
-        type="button"
-        className={button}
-        onClick={() => send({ action: "skip" })}
-        disabled={!current && queued === 0}
-        aria-label="Suivant"
-      >
-        <SkipForward />
-      </button>
+    <div className="mt-[2vmin] flex flex-col items-center gap-[2vmin]">
+      <div className="flex items-center gap-[2.5vmin]">
+        <button
+          type="button"
+          className={button}
+          onClick={() => send({ action: "back" })}
+          disabled={!state || !(state.canGoBack || current)}
+          aria-label="Précédent"
+        >
+          <SkipBack />
+        </button>
+        <button
+          type="button"
+          className={cn(
+            button,
+            "h-[13vmin] w-[13vmin] bg-accent text-black [&_svg]:h-[6vmin] [&_svg]:w-[6vmin]"
+          )}
+          onClick={() => send({ action: !current || state?.paused ? "resume" : "pause" })}
+          disabled={!current && queued === 0}
+          aria-label={wantsPlay ? "Pause" : "Lecture"}
+        >
+          {loading && wantsPlay ? (
+            <Loader2 className="animate-spin-slow" />
+          ) : wantsPlay ? (
+            <Pause />
+          ) : (
+            <Play />
+          )}
+        </button>
+        <button
+          type="button"
+          className={button}
+          onClick={() => send({ action: "skip" })}
+          disabled={!current && queued === 0}
+          aria-label="Suivant"
+        >
+          <SkipForward />
+        </button>
+      </div>
 
-      <div className="flex items-center gap-[1.5vmin] ml-[3vmin] portrait:ml-0">
+      <div className="relative flex items-center gap-[1.5vmin]">
         <button
           type="button"
           className={button}
@@ -232,7 +234,8 @@ function DisplayControls({ lite, displayKey }: { lite: boolean; displayKey?: str
         >
           <span className="text-[5vmin] font-bold leading-none">+</span>
         </button>
-        <span className="w-[8vmin] text-[2.6vmin] font-mono text-muted">
+        {/* Out of the flow, so that the buttons stay centred under play/pause. */}
+        <span className="absolute left-full ml-[1.5vmin] text-[2.6vmin] font-mono text-muted">
           {muted ? "—" : `${Math.round(volume)}%`}
         </span>
       </div>
