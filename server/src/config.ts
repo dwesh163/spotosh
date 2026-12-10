@@ -35,6 +35,14 @@ export const config = {
     cacheDir: path.join(dataDir, "yt-dlp-cache"),
     cookiesFile: process.env.YTDLP_COOKIES_FILE || undefined,
     autoUpdate: process.env.YTDLP_AUTO_UPDATE !== "false",
-    concurrency: 2,
+    // Extractions at once. Each one keeps a CPU core busy for a while (Python, plus the JS
+    // runtime solving YouTube's challenge): 1 on a small host such as a Raspberry Pi.
+    concurrency: int("YTDLP_CONCURRENCY", 2),
+    // Multiplies every yt-dlp timeout. A slow host needs longer than the 1-4 s a desktop takes:
+    // a timeout that is too short kills the attempt and starts the same work over.
+    timeoutScale: int("YTDLP_TIMEOUT_SCALE", 1),
+    // Niceness of yt-dlp and the JS runtime it starts, so that playback (mpv) and the HTTP
+    // server keep the CPU when an extraction runs. 0 to disable.
+    nice: int("YTDLP_NICE", 10),
   },
 } as const;

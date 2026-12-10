@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import { config } from "../config.ts";
 import { logger } from "../log.ts";
 import type { ErrorCode } from "../types.ts";
@@ -136,6 +137,14 @@ export async function runYtdlp(
           reject(new YtdlpError(code, message));
         }
       );
+      // Lower priority for yt-dlp and for the JS runtime it forks later (children inherit it).
+      if (config.ytdlp.nice && child.pid) {
+        try {
+          os.setPriority(child.pid, config.ytdlp.nice);
+        } catch {
+          // Not allowed or already exited: run at normal priority.
+        }
+      }
       child.stdin?.end();
     });
   } finally {

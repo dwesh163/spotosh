@@ -1,3 +1,4 @@
+import { config } from "../config.ts";
 import { logger } from "../log.ts";
 import type { QueueItem } from "../types.ts";
 import type { StreamSource } from "./engine.ts";
@@ -33,10 +34,12 @@ type Candidate = { id: string; duration: number | null; title: string; live: boo
 const SEARCH_RESULTS = 6;
 // yt-dlp normally answers in 1-4 s but now and then a connection just stalls. Several short
 // attempts beat one long wait: the retry usually succeeds in the time the stall would have taken.
-const SEARCH_TIMEOUTS_MS = [12_000, 20_000, 30_000];
-const EXTRACT_TIMEOUTS_MS = [25_000, 40_000];
+// All scaled by YTDLP_TIMEOUT_SCALE for slow hosts.
+const scaled = (ms: number[]) => ms.map((t) => t * config.ytdlp.timeoutScale);
+const SEARCH_TIMEOUTS_MS = scaled([12_000, 20_000, 30_000]);
+const EXTRACT_TIMEOUTS_MS = scaled([25_000, 40_000]);
 // The very first extraction downloads and solves YouTube's player: up to a minute or two.
-const COLD_EXTRACT_TIMEOUTS_MS = [150_000];
+const COLD_EXTRACT_TIMEOUTS_MS = scaled([150_000]);
 const MAX_ATTEMPTS = 3;
 const CACHE_MAX = 8;
 // A signed URL is valid for hours, but stop trusting it well before it expires.
