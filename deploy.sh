@@ -322,6 +322,48 @@ else
   same
 fi
 
+# A flight recorder: every 10 s, one line of load, memory, swap, temperature, throttling and the
+# biggest processes, on the SD card (DietPi keeps /var/log in RAM, so a crash or a power cut
+# otherwise leaves nothing to look at). About 2 MB a day, rotated at 8 MB.
+# Read it with: tail -n 60 /var/lib/spotosh-monitor/metrics.log
+item recorder
+if put /usr/local/bin/spotosh-recorder <<'EOF'
+#!/bin/sh
+dir=/var/lib/spotosh-monitor; log="$dir/metrics.log"; mkdir -p "$dir"
+echo "$(date '+%F %T') boot $(uname -r) $(cat /proc/cmdline | grep -o 'cgroup_enable=memory')" >> "$log"
+while :; do
+  m() { awk -v k="$1" '$1==k":"{print int($2/1024)}' /proc/meminfo; }
+  read -r l1 l5 _ _ _ < /proc/loadavg
+  thr=$(vcgencmd get_throttled 2>/dev/null | cut -d= -f2)
+  printf '%s load=%s/%s avail=%s swap=%s temp=%s thr=%s rss=%s cpu=%s\n' "$(date '+%F %T')" "$l1" "$l5" \
+    "$(m MemAvailable)" "$(( $(m SwapTotal) - $(m SwapFree) ))" "$(( $(cat /sys/class/thermal/thermal_zone0/temp) / 1000 ))" \
+    "${thr:-na}" \
+    "$(ps -eo rss,comm --sort=-rss --no-headers | head -3 | awk '{printf "%s:%dM,", $2, $1/1024}')" \
+    "$(ps -eo pcpu,comm --sort=-pcpu --no-headers | head -3 | awk '{printf "%s:%s%%,", $2, $1}')" >> "$log"
+  [ "$(stat -c %s "$log")" -gt 8388608 ] && mv "$log" "$log.1"
+  sleep 10
+done
+EOF
+then chmod 755 /usr/local/bin/spotosh-recorder; rec_changed=true; else rec_changed=false; fi
+if put /etc/systemd/system/spotosh-recorder.service <<'EOF'
+[Unit]
+Description=spotosh flight recorder (/var/lib/spotosh-monitor/metrics.log)
+[Service]
+ExecStart=/usr/local/bin/spotosh-recorder
+Restart=always
+Nice=10
+OOMScoreAdjust=-500
+[Install]
+WantedBy=multi-user.target
+EOF
+then rec_changed=true; fi
+if $rec_changed; then
+  systemctl daemon-reload && systemctl enable spotosh-recorder.service >/dev/null 2>&1
+  systemctl restart spotosh-recorder.service && done_ "every 10 s in /var/lib/spotosh-monitor"
+else
+  same
+fi
+
 # The screen shows the app in cog, a WPE WebKit browser made for kiosks: it draws straight to the
 # screen through DRM/KMS, with no X server, compositor or desktop, in a fraction of Chromium's
 # memory. It waits for the app before starting, comes back if it crashes, and is the first thing
