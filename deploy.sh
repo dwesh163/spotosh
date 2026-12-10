@@ -48,6 +48,7 @@ ${BOLD}Environment:${RESET}
   DEPLOY_DIR      directory on host   (${DIR})
   ENV_FILE        local env file      (${ENV_FILE}), replaces the host's .env when present
   HEALTH_TIMEOUT  seconds to wait for the stack to answer (${HEALTH_TIMEOUT})
+  IMAGE_PREFIX    registry and path of the web and server images (${IMAGE_PREFIX})
   KIOSK_URL       page shown on the screen (${KIOSK_URL})
 EOF
 }
@@ -130,7 +131,7 @@ done
 
 # ── what gets sent ────────────────────────────────────────────────────────────────────────────
 # The local compose file has `build:` blocks for local development. The host has no sources to
-# build from, so they are dropped, and each image tag is pinned to the local version.
+# build from, so they are dropped, and each image points at IMAGE_PREFIX, pinned to the local version.
 render_compose() {
   awk '
     skipping && match($0, /^ */) && RLENGTH > indent { next }
@@ -138,8 +139,8 @@ render_compose() {
     /^ +build:/ { match($0, /^ */); indent = RLENGTH; skipping = 1; next }
     { print }
   ' docker-compose.yml | sed -E \
-    -e "s|(${IMAGE_PREFIX}/web:)[^[:space:]\"']+|\1${WEB_VERSION}|" \
-    -e "s|(${IMAGE_PREFIX}/server:)[^[:space:]\"']+|\1${SERVER_VERSION}|"
+    -e "s|^([[:space:]]+image:[[:space:]]*)[^[:space:]\"']+/web:[^[:space:]\"']+|\1${IMAGE_PREFIX}/web:${WEB_VERSION}|" \
+    -e "s|^([[:space:]]+image:[[:space:]]*)[^[:space:]\"']+/server:[^[:space:]\"']+|\1${IMAGE_PREFIX}/server:${SERVER_VERSION}|"
 }
 
 # Host tuning, run as root on the host. Idempotent: every step checks before it changes anything.
