@@ -2,16 +2,22 @@
 
 import { createContext, type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { PlayerState } from "@/types/music";
-import { playerStateSchema, progressSchema } from "@/validations/player";
+import type { Activity, PlayerState } from "@/types/music";
+import { activitySchema, playerStateSchema, progressSchema } from "@/validations/player";
 
 export type Connection = "connecting" | "live" | "reconnecting";
 
-type PlayerContextValue = { state: PlayerState | null; connection: Connection };
+type PlayerContextValue = {
+  state: PlayerState | null;
+  connection: Connection;
+  /** The latest skip or add someone made, as it happens (never replayed on connect). */
+  activity: Activity | null;
+};
 
 export const PlayerContext = createContext<PlayerContextValue>({
   state: null,
   connection: "connecting",
+  activity: null,
 });
 
 const MIN_RETRY_MS = 1_000;
@@ -42,6 +48,7 @@ export function PlayerProvider({
 }) {
   const [state, setState] = useState<PlayerState | null>(null);
   const [connection, setConnection] = useState<Connection>("connecting");
+  const [activity, setActivity] = useState<Activity | null>(null);
   const lastEventAt = useRef(Date.now());
   const seenFirstState = useRef(false);
   const lastErrorAt = useRef<number | null>(null);
@@ -99,6 +106,12 @@ export function PlayerProvider({
         setState((prev) => (prev?.current ? { ...prev, positionMs, durationMs } : prev));
       });
 
+      next.addEventListener("activity", (event) => {
+        touch();
+        const parsed = activitySchema.safeParse(parseJson((event as MessageEvent).data));
+        if (parsed.success) setActivity(parsed.data);
+      });
+
       next.addEventListener("error", () => {
         next.close();
         if (source === next) source = null;
@@ -136,5 +149,9 @@ export function PlayerProvider({
     };
   }, [src]);
 
-  return <PlayerContext.Provider value={{ state, connection }}>{children}</PlayerContext.Provider>;
+  return (
+    <PlayerContext.Provider value={{ state, connection, activity }}>
+      {children}
+    </PlayerContext.Provider>
+  );
 }

@@ -20,6 +20,22 @@ export type Adder = {
 
 export type HistoryItem = QueueItem & { playedAt: number };
 
+/**
+ * Something someone just did, for the screens to announce (`activity` event). Not part of the
+ * state: a screen that connects later has nothing to announce.
+ */
+export type Activity = {
+  id: number;
+  kind: "skip" | "add";
+  /** Who did it; null for the kiosk or anyone without a name. */
+  by: Adder | null;
+  /** The track skipped, or the first track added. */
+  title: string;
+  /** How many tracks were added (1 for a skip). */
+  count: number;
+  at: number;
+};
+
 /** What the player is doing right now. `paused` is a separate flag: you can pause while loading. */
 export type Status = "idle" | "loading" | "playing" | "paused";
 

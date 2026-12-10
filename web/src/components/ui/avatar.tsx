@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import type { QueueItem } from "@/types/music";
+import type { Adder } from "@/types/music";
 
-type AvatarProps = { adder: NonNullable<QueueItem["addedBy"]>; className?: string };
+type AvatarProps = { adder: Adder; className?: string };
 
 /** Someone's profile picture, or their initial when there is none or it does not load. */
 export const Avatar = ({ adder, className }: AvatarProps) => {

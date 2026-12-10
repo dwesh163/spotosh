@@ -5,6 +5,7 @@ import { Cover } from "@/components/track/cover";
 import { Avatar } from "@/components/ui/avatar";
 import { usePlayer } from "@/hooks/player";
 import { cn, fmtTime } from "@/lib/utils";
+import { ActivityAlerts } from "./activity-alerts";
 
 /**
  * Read-only now-playing screen for a dedicated display. `lite` drops the blurs, translucency and
@@ -140,6 +141,8 @@ export function DisplayScreen({ lite }: { lite: boolean }) {
           <p className="text-[3.6vmin] text-muted">File d'attente vide</p>
         )}
       </section>
+
+      <ActivityAlerts lite={lite} />
     </div>
   );
 }

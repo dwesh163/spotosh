@@ -86,6 +86,9 @@ export function createApp(player: Player, hub: EventHub, bootedAt: number) {
     const added = player.add(body.items, body.mode, addedBy);
     if (added === null) return json({ accepted: false, added: [] });
     log.info(`${user} queued ${added.map((i) => `"${i.title}"`).join(", ")}`);
+    if (body.mode === "append" && added[0]) {
+      hub.announce({ kind: "add", by: addedBy, title: added[0].title, count: added.length });
+    }
     return json({ accepted: true, added }, 201);
   });
 
@@ -114,9 +117,12 @@ export function createApp(player: Player, hub: EventHub, bootedAt: number) {
       case "resume":
         await player.resume();
         break;
-      case "skip":
+      case "skip": {
+        const skipped = player.snapshot().current;
         player.skip();
+        if (skipped) hub.announce({ kind: "skip", by: adder(req), title: skipped.title, count: 1 });
         break;
+      }
       case "back":
         await player.back();
         break;

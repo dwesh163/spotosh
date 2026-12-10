@@ -1,6 +1,6 @@
 import { logger } from "../log.ts";
 import type { Player } from "../player/player.ts";
-import type { Snapshot } from "../types.ts";
+import type { Activity, Snapshot } from "../types.ts";
 
 const log = logger("events");
 
@@ -14,8 +14,9 @@ const encoder = new TextEncoder();
 /**
  * Server-sent events to every open tab.
  *
- * Two kinds of messages: `state` (the whole snapshot, only when something changed) and
- * `progress` (a few bytes, once a second while playing). A comment line goes out every few
+ * Three kinds of messages: `state` (the whole snapshot, only when something changed),
+ * `progress` (a few bytes, once a second while playing) and `activity` (someone skipped or
+ * added a track, for the screens to announce). A comment line goes out every few
  * seconds so a paused, idle player is not mistaken for a dead connection by a proxy or by the
  * browser: a silent stream is exactly how a UI ends up showing stale state.
  */
@@ -72,6 +73,14 @@ export class EventHub {
 
   private broadcastState(snapshot: Snapshot) {
     if (this.clients.size > 0) this.fanOut(formatEvent("state", snapshot));
+  }
+
+  private nextActivityId = 1;
+
+  announce(activity: Omit<Activity, "id" | "at">) {
+    if (this.clients.size === 0) return;
+    const full: Activity = { ...activity, id: this.nextActivityId++, at: Date.now() };
+    this.fanOut(formatEvent("activity", full));
   }
 
   private heartbeat() {
