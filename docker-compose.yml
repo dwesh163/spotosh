@@ -60,6 +60,10 @@ services:
             # Optional: a cookies.txt exported from a logged-in browser, for when YouTube asks
             # the server to prove it is not a bot. Put the file in the data volume.
             - YTDLP_COOKIES_FILE=${YTDLP_COOKIES_FILE:-}
+            # Raspberry Pi 3: one extraction at a time, and timeouts long enough that a slow
+            # extraction finishes instead of being killed and started over.
+            - YTDLP_CONCURRENCY=${YTDLP_CONCURRENCY:-1}
+            - YTDLP_TIMEOUT_SCALE=${YTDLP_TIMEOUT_SCALE:-3}
         # /health answers as soon as the HTTP server is up, even while mpv is still starting.
         healthcheck:
             test: ["CMD", "curl", "-fsS", "http://localhost:4000/health"]
