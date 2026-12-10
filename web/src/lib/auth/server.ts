@@ -32,8 +32,16 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
 /** The signed-in user's identity, or throws. Every server action and route goes through this. */
 export async function getUser(): Promise<string> {
+  return (await getIdentity()).user;
+}
+
+/**
+ * `user` identifies (an email when GitHub gives one: never shown to others); `name` and `avatar`
+ * are what others see, such as who added a track: the GitHub name (or login) and picture.
+ */
+export async function getIdentity(): Promise<{ user: string; name: string; avatar: string }> {
   const session = await auth();
   const user = session?.user?.email ?? session?.user?.name;
   if (!user) throw new UnauthorizedError();
-  return user;
+  return { user, name: session?.user?.name ?? "", avatar: session?.user?.image ?? "" };
 }

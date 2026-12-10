@@ -2,8 +2,10 @@
 
 import { Disc3 } from "lucide-react";
 import { Cover } from "@/components/track/cover";
+import { Avatar } from "@/components/ui/avatar";
 import { usePlayer } from "@/hooks/player";
 import { cn, fmtTime } from "@/lib/utils";
+import { ActivityAlerts } from "./activity-alerts";
 
 /**
  * Read-only now-playing screen for a dedicated display. `lite` drops the blurs, translucency and
@@ -73,6 +75,15 @@ export function DisplayScreen({ lite }: { lite: boolean }) {
             {current?.title ?? "—"}
           </h1>
           <p className="text-[4.5vmin] text-muted truncate">{current?.artist ?? ""}</p>
+          {current?.addedBy && (
+            <p className="flex items-center gap-[1.5vmin] text-[2.8vmin] text-muted min-w-0 portrait:justify-center">
+              <Avatar adder={current.addedBy} className="h-[5vmin] w-[5vmin] text-[2.4vmin]" />
+              <span className="truncate">
+                Ajouté par{" "}
+                <span className="text-foreground font-semibold">{current.addedBy.name}</span>
+              </span>
+            </p>
+          )}
 
           <div className="mt-[2vmin]">
             <div className="h-[1.2vmin] rounded-full bg-muted-2 overflow-hidden">
@@ -111,13 +122,27 @@ export function DisplayScreen({ lite }: { lite: boolean }) {
             />
             <div key={next.id} className={cn("min-w-0", !lite && "animate-fade-up")}>
               <p className="text-[4.2vmin] font-bold leading-tight truncate">{next.title}</p>
-              <p className="text-[3.2vmin] text-muted truncate">{next.artist}</p>
+              <p className="text-[3.2vmin] text-muted truncate">
+                {next.artist}
+                {next.addedBy && (
+                  <span className="opacity-70">
+                    {" · ajouté par "}
+                    <Avatar
+                      adder={next.addedBy}
+                      className="h-[3.4vmin] w-[3.4vmin] text-[1.8vmin] mr-[0.8vmin] -mt-[0.4vmin]"
+                    />
+                    {next.addedBy.name}
+                  </span>
+                )}
+              </p>
             </div>
           </>
         ) : (
           <p className="text-[3.6vmin] text-muted">File d'attente vide</p>
         )}
       </section>
+
+      <ActivityAlerts lite={lite} />
     </div>
   );
 }

@@ -1,9 +1,23 @@
 import { z } from "zod";
 import { trackSchema } from "./track";
 
+export const adderSchema = z.object({ name: z.string(), avatar: z.string() });
+
+/** Someone just skipped or added a track (`activity` SSE event): for /display to announce. */
+export const activitySchema = z.object({
+  id: z.number(),
+  kind: z.enum(["skip", "add"]),
+  by: adderSchema.nullable(),
+  title: z.string(),
+  count: z.number(),
+  at: z.number(),
+});
+
 export const queueItemSchema = trackSchema.extend({
   id: z.string(),
   addedAt: z.number(),
+  /** Who queued it; null for a recommendation (or a server older than this field). */
+  addedBy: adderSchema.nullable().default(null),
 });
 
 export const historyItemSchema = queueItemSchema.extend({ playedAt: z.number() });

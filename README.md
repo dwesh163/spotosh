@@ -192,14 +192,14 @@ Some hosts (cloud providers in particular) are asked by YouTube to prove they ar
 
 ## Music server API
 
-The web app is the only intended client. Every request may carry an `X-User` header (URL-encoded) that is used to attribute actions in the logs and to count listeners. Errors are always `{ "error": { "code", "message" } }`.
+The web app is the only intended client. Every request may carry an `X-User` header (URL-encoded) that is used to attribute actions in the logs and to count listeners, and `X-User-Name` and `X-User-Avatar` headers (URL-encoded) with the name and profile picture shown to others: every queued item records them as `addedBy: { name, avatar }`. An avatar that is not an `https` URL is dropped. Errors are always `{ "error": { "code", "message" } }`.
 
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/health` | Always `200` once the server is up. Reports `engineConnected` (is `mpv` reachable) |
-| `GET` | `/events` | Server-Sent Events: `state` (full snapshot) on every change, `progress` every second while playing, and a keep-alive comment every 10 s |
+| `GET` | `/events` | Server-Sent Events: `state` (full snapshot) on every change, `progress` every second while playing, `activity` when someone skips or adds tracks (`{ id, kind: "skip" \| "add", by, title, count, at }`, announced at the bottom of `/display`; never replayed on connect), and a keep-alive comment every 10 s |
 | `GET` | `/state` | The same snapshot as the `state` event: queue, current track, status, position, volume, mute, listeners, last error |
-| `POST` | `/queue` | Body: `{ "items": [1–200 tracks], "mode": "append" \| "autofill" }`. `autofill` is only accepted while the player is idle with an empty queue and no pending error, so several open tabs cannot fill it twice. Returns `{ accepted, added }`. `429` when the queue holds 1000 items |
+| `POST` | `/queue` | Body: `{ "items": [1–200 tracks], "mode": "append" \| "autofill" }`. `autofill` is only accepted while the player is idle with an empty queue and no pending error, so several open tabs cannot fill it twice. Each added item gets `addedBy` from `X-User-Name` and `X-User-Avatar` (`null` for `autofill`, which is a recommendation). Returns `{ accepted, added }`. `429` when the queue holds 1000 items |
 | `PATCH` | `/queue/reorder` | Body: `{ "ids": [...] }` |
 | `DELETE` | `/queue/:id` | Remove a queued item (`204`) |
 | `GET` | `/history` | The last 50 played tracks, newest first |
@@ -253,8 +253,9 @@ To cut a release, bump the version in `web/package.json` (and `server/package.js
 
 ## Security notes
 
-- **The music server has no authentication of its own.** It trusts the `X-User` header, which is only used for logging and listener counts. Never expose port 4000 to an untrusted network. The production compose file only `expose`s it to the web container, while the dev compose file publishes it on the host.
+- **The music server has no authentication of its own.** It trusts the `X-User`, `X-User-Name` and `X-User-Avatar` headers, which are only used for logging, listener counts and showing who added a track. Never expose port 4000 to an untrusted network. The production compose file only `expose`s it to the web container, while the dev compose file publishes it on the host.
 - **Access control is GitHub sign-in**, plus the optional `ALLOWED_USERNAMES` allowlist. Without it, any GitHub account that can reach the web app can sign in and control playback: set it, or keep the app on a private network or behind a reverse proxy.
+- **`/display` is public and shows who added the current and next tracks**: the GitHub name (or login) and profile picture, never the email.
 - Every page and every `/api/*` route requires a session, and every server action and route handler checks it again. Only the login page and `/api/auth/*` are public.
 
 ## Disclaimer
