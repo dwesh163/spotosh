@@ -27,6 +27,8 @@ services:
             - AUTH_GITHUB_ID=${AUTH_GITHUB_ID}
             - AUTH_GITHUB_SECRET=${AUTH_GITHUB_SECRET}
             - ALLOWED_USERNAMES=${ALLOWED_USERNAMES:-}
+            # The kiosk's key: lets /display?key=... control playback without a session.
+            - DISPLAY_KEY=${DISPLAY_KEY:-}
             # Node otherwise sizes its heap for a much bigger machine and grows it lazily.
             - NODE_OPTIONS=--max-old-space-size=160
         mem_limit: 320m

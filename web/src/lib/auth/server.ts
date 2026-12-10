@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import NextAuth from "next-auth";
 import GitHub from "next-auth/providers/github";
 import { UnauthorizedError } from "@/constants/errors";
@@ -44,4 +45,18 @@ export async function getIdentity(): Promise<{ user: string; name: string; avata
   const user = session?.user?.email ?? session?.user?.name;
   if (!user) throw new UnauthorizedError();
   return { user, name: session?.user?.name ?? "", avatar: session?.user?.image ?? "" };
+}
+
+// The secret in the kiosk's URL (`/display?key=...`), which lets it control playback without a
+// session. Unset means no kiosk access: every control then needs a session.
+const DISPLAY_KEY = process.env.DISPLAY_KEY ?? "";
+
+/** The identity the music server sees for controls sent by the kiosk. */
+export const DISPLAY_USER = "display";
+
+/** Whether `key` is the kiosk's key, compared in constant time. */
+export function isDisplayKey(key: unknown): boolean {
+  if (!DISPLAY_KEY || typeof key !== "string" || !key) return false;
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  return timingSafeEqual(digest(key), digest(DISPLAY_KEY));
 }

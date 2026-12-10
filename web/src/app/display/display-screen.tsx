@@ -1,23 +1,58 @@
 "use client";
 
-import { Disc3 } from "lucide-react";
+import {
+  Disc3,
+  Loader2,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+  Volume1,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import { useCallback } from "react";
 import { Cover } from "@/components/track/cover";
 import { Avatar } from "@/components/ui/avatar";
+import { useControls } from "@/hooks/controls";
 import { usePlayer } from "@/hooks/player";
-import { cn, fmtTime } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { ActivityAlerts } from "./activity-alerts";
+import { Timeline } from "./timeline";
+
+const VOLUME_STEP = 10;
 
 /**
- * Read-only now-playing screen for a dedicated display. `lite` drops the blurs, translucency and
- * animations: on the host's kiosk they are drawn by the CPU, which they kept busy.
+ * The same Deezer cover at 16×16 (`.../500x500-000000-80-0-0.jpg` → `.../16x16-...`), for the
+ * halo of the lite display; null for a cover from anywhere else.
  */
-export function DisplayScreen({ lite }: { lite: boolean }) {
+export function tinyCover(url: string): string | null {
+  if (!/^https:\/\/[a-z0-9-]+\.dzcdn\.net\/images\/cover\//.test(url)) return null;
+  const tiny = url.replace(/\/\d+x\d+-/, "/16x16-");
+  return tiny === url ? null : tiny;
+}
+
+/**
+ * Now-playing screen for a dedicated display. `lite` drops the blurs, translucency and
+ * animations: on the host's kiosk they are drawn by the CPU, which they kept busy. `controls`
+ * adds the transport and volume buttons; `displayKey` lets the kiosk use them without a session.
+ */
+export function DisplayScreen({
+  lite,
+  controls,
+  displayKey,
+}: {
+  lite: boolean;
+  controls: boolean;
+  displayKey?: string;
+}) {
   const { state, connection } = usePlayer();
   const current = state?.current ?? null;
   const next = state?.queue[0] ?? null;
   const positionMs = state?.positionMs ?? 0;
   const durationMs = state?.durationMs || current?.durationMs || 0;
-  const progress = current && durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
+  const { send } = useControls(displayKey);
+  const seek = useCallback((seconds: number) => send({ action: "seek", value: seconds }), [send]);
 
   const label = current
     ? state?.status === "loading"
@@ -31,17 +66,28 @@ export function DisplayScreen({ lite }: { lite: boolean }) {
 
   return (
     <div className="relative h-[100dvh] w-screen overflow-hidden bg-bg font-display text-foreground flex flex-col p-[4vmin] gap-[4vmin]">
-      {!lite && current?.artwork && (
-        <div
-          aria-hidden
-          className="absolute inset-[-10%] bg-cover bg-center pointer-events-none"
-          style={{
-            backgroundImage: `url(${current.artwork})`,
-            filter: "blur(60px)",
-            opacity: 0.35,
-          }}
-        />
-      )}
+      {current?.artwork &&
+        (lite ? (
+          // No blur filter on the kiosk, which draws on the CPU: a tiny cover stretched over the
+          // screen is soft enough, and costs one scaling. Only Deezer covers come in that size.
+          tinyCover(current.artwork) && (
+            <div
+              aria-hidden
+              className="absolute inset-0 bg-cover bg-center pointer-events-none opacity-35"
+              style={{ backgroundImage: `url(${tinyCover(current.artwork)})` }}
+            />
+          )
+        ) : (
+          <div
+            aria-hidden
+            className="absolute inset-[-10%] bg-cover bg-center pointer-events-none"
+            style={{
+              backgroundImage: `url(${current.artwork})`,
+              filter: "blur(60px)",
+              opacity: 0.35,
+            }}
+          />
+        ))}
 
       <section className="relative flex-1 min-h-0 flex items-center gap-[5vmin] portrait:flex-col portrait:justify-center portrait:text-center">
         <div className="relative h-full max-h-full aspect-square portrait:h-auto portrait:w-full portrait:max-w-[70vh] rounded-[3vmin] overflow-hidden bg-card shrink-0 shadow-2xl">
@@ -90,21 +136,17 @@ export function DisplayScreen({ lite }: { lite: boolean }) {
             </p>
           )}
 
-          <div className="mt-[2vmin]">
-            <div className="h-[1.2vmin] rounded-full bg-muted-2 overflow-hidden">
-              <div
-                className={cn(
-                  "h-full bg-accent rounded-full",
-                  !lite && "transition-[width] duration-500 ease-linear"
-                )}
-                style={{ width: `${progress * 100}%` }}
-              />
-            </div>
-            <div className="flex justify-between text-[2.6vmin] text-muted font-mono mt-[1vmin]">
-              <span>{fmtTime(current ? positionMs : 0)}</span>
-              <span>{fmtTime(current ? durationMs : 0)}</span>
-            </div>
-          </div>
+          <Timeline
+            // Its own key: a new track starts from its position, not from a pending seek.
+            key={`timeline-${current?.id ?? "idle"}`}
+            lite={lite}
+            seekable={controls && !!current && state?.status !== "loading"}
+            positionMs={current ? positionMs : 0}
+            durationMs={current ? durationMs : 0}
+            onSeek={seek}
+          />
+
+          {controls && <DisplayControls lite={lite} displayKey={displayKey} />}
         </div>
       </section>
 
@@ -149,6 +191,103 @@ export function DisplayScreen({ lite }: { lite: boolean }) {
       </section>
 
       <ActivityAlerts lite={lite} />
+    </div>
+  );
+}
+
+/** Big touch targets: previous, play/pause, next, then volume down, mute and up. */
+function DisplayControls({ lite, displayKey }: { lite: boolean; displayKey?: string }) {
+  const { state } = usePlayer();
+  const { send } = useControls(displayKey);
+
+  const current = state?.current ?? null;
+  const queued = state?.queue.length ?? 0;
+  const wantsPlay = !!current && !state?.paused;
+  const loading = state?.status === "loading";
+  const volume = state?.volume ?? 0;
+  const muted = state?.muted ?? false;
+
+  const button = cn(
+    "flex items-center justify-center rounded-[2.5vmin] text-foreground disabled:opacity-30",
+    "h-[10vmin] w-[10vmin] [&_svg]:h-[4.5vmin] [&_svg]:w-[4.5vmin]",
+    lite ? "bg-card" : "bg-black/35 backdrop-blur-md active:scale-95 transition-transform"
+  );
+  const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
+
+  return (
+    <div className="mt-[2vmin] flex flex-col items-center gap-[2vmin]">
+      <div className="flex items-center gap-[2.5vmin]">
+        <button
+          type="button"
+          className={button}
+          onClick={() => send({ action: "back" })}
+          disabled={!state || !(state.canGoBack || current)}
+          aria-label="Précédent"
+        >
+          <SkipBack />
+        </button>
+        <button
+          type="button"
+          className={cn(
+            button,
+            "h-[13vmin] w-[13vmin] rounded-[3.25vmin] bg-accent text-black [&_svg]:h-[6vmin] [&_svg]:w-[6vmin]"
+          )}
+          onClick={() => send({ action: !current || state?.paused ? "resume" : "pause" })}
+          disabled={!current && queued === 0}
+          aria-label={wantsPlay ? "Pause" : "Lecture"}
+        >
+          {loading && wantsPlay ? (
+            <Loader2 className="animate-spin-slow" />
+          ) : wantsPlay ? (
+            <Pause />
+          ) : (
+            <Play />
+          )}
+        </button>
+        <button
+          type="button"
+          className={button}
+          onClick={() => send({ action: "skip" })}
+          disabled={!current && queued === 0}
+          aria-label="Suivant"
+        >
+          <SkipForward />
+        </button>
+      </div>
+
+      <div className="relative flex items-center gap-[1.5vmin]">
+        <button
+          type="button"
+          className={button}
+          onClick={() => send({ action: "volume", value: Math.max(0, volume - VOLUME_STEP) })}
+          disabled={!state || volume === 0}
+          aria-label="Baisser le volume"
+        >
+          <span className="text-[5vmin] font-bold leading-none">−</span>
+        </button>
+        <button
+          type="button"
+          className={button}
+          onClick={() => send({ action: "mute", value: !muted })}
+          disabled={!state}
+          aria-label={muted ? "Rétablir le son" : "Couper le son"}
+        >
+          <VolumeIcon />
+        </button>
+        <button
+          type="button"
+          className={button}
+          onClick={() => send({ action: "volume", value: Math.min(100, volume + VOLUME_STEP) })}
+          disabled={!state || volume === 100}
+          aria-label="Monter le volume"
+        >
+          <span className="text-[5vmin] font-bold leading-none">+</span>
+        </button>
+        {/* Out of the flow, so that the buttons stay centred under play/pause. */}
+        <span className="absolute left-full ml-[1.5vmin] text-[2.6vmin] font-mono text-muted">
+          {muted ? "—" : `${Math.round(volume)}%`}
+        </span>
+      </div>
     </div>
   );
 }
