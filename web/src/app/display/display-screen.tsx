@@ -21,6 +21,16 @@ import { Timeline } from "./timeline";
 const VOLUME_STEP = 10;
 
 /**
+ * The same Deezer cover at 16×16 (`.../500x500-000000-80-0-0.jpg` → `.../16x16-...`), for the
+ * halo of the lite display; null for a cover from anywhere else.
+ */
+export function tinyCover(url: string): string | null {
+  if (!/^https:\/\/[a-z0-9-]+\.dzcdn\.net\/images\/cover\//.test(url)) return null;
+  const tiny = url.replace(/\/\d+x\d+-/, "/16x16-");
+  return tiny === url ? null : tiny;
+}
+
+/**
  * Now-playing screen for a dedicated display. `lite` drops the blurs, translucency and
  * animations: on the host's kiosk they are drawn by the CPU, which they kept busy. `controls`
  * adds the transport and volume buttons; `displayKey` lets the kiosk use them without a session.
@@ -54,17 +64,28 @@ export function DisplayScreen({
 
   return (
     <div className="relative h-[100dvh] w-screen overflow-hidden bg-bg font-display text-foreground flex flex-col p-[4vmin] gap-[4vmin]">
-      {!lite && current?.artwork && (
-        <div
-          aria-hidden
-          className="absolute inset-[-10%] bg-cover bg-center pointer-events-none"
-          style={{
-            backgroundImage: `url(${current.artwork})`,
-            filter: "blur(60px)",
-            opacity: 0.35,
-          }}
-        />
-      )}
+      {current?.artwork &&
+        (lite ? (
+          // No blur filter on the kiosk, which draws on the CPU: a tiny cover stretched over the
+          // screen is soft enough, and costs one scaling. Only Deezer covers come in that size.
+          tinyCover(current.artwork) && (
+            <div
+              aria-hidden
+              className="absolute inset-0 bg-cover bg-center pointer-events-none opacity-35"
+              style={{ backgroundImage: `url(${tinyCover(current.artwork)})` }}
+            />
+          )
+        ) : (
+          <div
+            aria-hidden
+            className="absolute inset-[-10%] bg-cover bg-center pointer-events-none"
+            style={{
+              backgroundImage: `url(${current.artwork})`,
+              filter: "blur(60px)",
+              opacity: 0.35,
+            }}
+          />
+        ))}
 
       <section className="relative flex-1 min-h-0 flex items-center gap-[5vmin] portrait:flex-col portrait:justify-center portrait:text-center">
         <div className="relative h-full max-h-full aspect-square portrait:h-auto portrait:w-full portrait:max-w-[70vh] rounded-[3vmin] overflow-hidden bg-card shrink-0 shadow-2xl">
@@ -156,7 +177,7 @@ function DisplayControls({ lite, displayKey }: { lite: boolean; displayKey?: str
   const muted = state?.muted ?? false;
 
   const button = cn(
-    "flex items-center justify-center rounded-full text-foreground disabled:opacity-30",
+    "flex items-center justify-center rounded-[2.5vmin] text-foreground disabled:opacity-30",
     "h-[10vmin] w-[10vmin] [&_svg]:h-[4.5vmin] [&_svg]:w-[4.5vmin]",
     lite ? "bg-card" : "bg-black/35 backdrop-blur-md active:scale-95 transition-transform"
   );
@@ -178,7 +199,7 @@ function DisplayControls({ lite, displayKey }: { lite: boolean; displayKey?: str
           type="button"
           className={cn(
             button,
-            "h-[13vmin] w-[13vmin] bg-accent text-black [&_svg]:h-[6vmin] [&_svg]:w-[6vmin]"
+            "h-[13vmin] w-[13vmin] rounded-[3.25vmin] bg-accent text-black [&_svg]:h-[6vmin] [&_svg]:w-[6vmin]"
           )}
           onClick={() => send({ action: !current || state?.paused ? "resume" : "pause" })}
           disabled={!current && queued === 0}
