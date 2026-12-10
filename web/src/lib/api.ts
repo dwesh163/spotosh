@@ -13,6 +13,8 @@ type Options<S extends z.ZodType | undefined> = {
   /** Parsed against the response; omit for endpoints with no body. */
   schema?: S;
   signal?: AbortSignal;
+  /** Acts as this identity instead of the signed-in user: only for a caller already checked. */
+  as?: string;
 };
 
 type ServerError = { error?: { code?: string; message?: string } };
@@ -23,9 +25,9 @@ type ServerError = { error?: { code?: string; message?: string } };
  */
 export async function musicApi<S extends z.ZodType | undefined = undefined>(
   path: string,
-  { method = "GET", body, schema, signal }: Options<S> = {}
+  { method = "GET", body, schema, signal, as }: Options<S> = {}
 ): Promise<S extends z.ZodType ? z.infer<S> : undefined> {
-  const user = await getUser();
+  const user = as ?? (await getUser());
 
   let res: Response;
   try {
