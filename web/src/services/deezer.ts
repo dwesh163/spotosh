@@ -13,7 +13,13 @@ const deezerTrackSchema = z.object({
   album: z.object({ title: z.string(), cover_big: z.string().optional() }).optional(),
 });
 type DeezerTrack = z.infer<typeof deezerTrackSchema>;
-const seedSchema = z.object({ artist: z.object({ id: z.number() }) });
+const seedSchema = z.object({
+  artist: z.object({ id: z.number() }),
+  album: z.object({ title: z.string() }).optional(),
+});
+// Deezer's "no data" (DataException 800): the resource exists but has nothing, e.g. the radio
+// of a small artist. That is an empty result, not an outage.
+const NO_DATA = 800;
 const MAX_PER_ARTIST = 3;
 type Album = { title: string; cover: string };
 
@@ -52,7 +58,11 @@ async function call(
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const body = (await res.json()) as { data?: unknown; error?: { message?: string } };
+      const body = (await res.json()) as {
+        data?: unknown;
+        error?: { message?: string; code?: number };
+      };
+      if (body.error?.code === NO_DATA) return { data: [] };
       if (body.error) throw new Error(body.error.message ?? "Deezer returned an error");
       return body;
     } catch (error) {
@@ -108,14 +118,20 @@ export const deezer = {
 
   /**
    * Tracks that sound like the given one: Deezer's radio for its artist, which mixes the artist
-   * with related ones. Capped per artist so suggestions are not just the seed's discography.
+   * with related ones. Small artists have no radio, so they fall back to a search on the album
+   * title, which finds tracks of the same style. Capped per artist so suggestions are not just
+   * the seed's discography.
    */
   async similar(trackId: number): Promise<Track[]> {
     const seed = seedSchema.safeParse(await call(`/track/${trackId}`, {}, 86_400));
     if (!seed.success) return [];
-    const radio = parseTracks(
+    let radio = parseTracks(
       (await call(`/artist/${seed.data.artist.id}/radio`, { limit: "25" })).data
     );
+    const album = seed.data.album?.title;
+    if (radio.length === 0 && album) {
+      radio = parseTracks((await call("/search", { q: album, limit: "40" })).data);
+    }
     const perArtist = new Map<string, number>();
     return radio.filter((track) => {
       if (track.trackId === trackId) return false;
