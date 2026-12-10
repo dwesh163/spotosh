@@ -152,7 +152,7 @@ Push the `[version]` commit and wait for the pipeline to finish before deploying
 5. **Pulls and restarts** the stack, one image at a time to spare the SD card.
 6. **Verifies** that every container runs the expected image and is healthy, and that `/display` answers 200 from the host, then shows memory, swap and disk use.
 
-`DEPLOY_HOST` and `DEPLOY_DIR` override the target, `ENV_FILE` the local env file, `HEALTH_TIMEOUT` the time allowed for the stack to start. Output is colored on a terminal, unless `NO_COLOR` is set.
+`DEPLOY_HOST` and `DEPLOY_DIR` override the target, `ENV_FILE` the local env file, `HEALTH_TIMEOUT` the time allowed for the stack to start, and `IMAGE_PREFIX` the registry the images come from (default `ghcr.io/dwesh163/spotosh`): set it to deploy images you built and pushed yourself, such as a branch that is not merged yet, tagged with the versions in `web/package.json` and `server/package.json`. Output is colored on a terminal, unless `NO_COLOR` is set.
 
 ## Configuration
 
