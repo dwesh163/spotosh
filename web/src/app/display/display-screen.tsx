@@ -11,10 +11,12 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { useCallback } from "react";
 import { Cover } from "@/components/track/cover";
 import { useControls } from "@/hooks/controls";
 import { usePlayer } from "@/hooks/player";
-import { cn, fmtTime } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { Timeline } from "./timeline";
 
 const VOLUME_STEP = 10;
 
@@ -37,7 +39,8 @@ export function DisplayScreen({
   const next = state?.queue[0] ?? null;
   const positionMs = state?.positionMs ?? 0;
   const durationMs = state?.durationMs || current?.durationMs || 0;
-  const progress = current && durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
+  const { send } = useControls(displayKey);
+  const seek = useCallback((seconds: number) => send({ action: "seek", value: seconds }), [send]);
 
   const label = current
     ? state?.status === "loading"
@@ -96,21 +99,15 @@ export function DisplayScreen({
           </h1>
           <p className="text-[4.5vmin] text-muted truncate">{current?.artist ?? ""}</p>
 
-          <div className="mt-[2vmin]">
-            <div className="h-[1.2vmin] rounded-full bg-muted-2 overflow-hidden">
-              <div
-                className={cn(
-                  "h-full bg-accent rounded-full",
-                  !lite && "transition-[width] duration-500 ease-linear"
-                )}
-                style={{ width: `${progress * 100}%` }}
-              />
-            </div>
-            <div className="flex justify-between text-[2.6vmin] text-muted font-mono mt-[1vmin]">
-              <span>{fmtTime(current ? positionMs : 0)}</span>
-              <span>{fmtTime(current ? durationMs : 0)}</span>
-            </div>
-          </div>
+          <Timeline
+            // Its own key: a new track starts from its position, not from a pending seek.
+            key={`timeline-${current?.id ?? "idle"}`}
+            lite={lite}
+            seekable={controls && !!current && state?.status !== "loading"}
+            positionMs={current ? positionMs : 0}
+            durationMs={current ? durationMs : 0}
+            onSeek={seek}
+          />
 
           {controls && <DisplayControls lite={lite} displayKey={displayKey} />}
         </div>
