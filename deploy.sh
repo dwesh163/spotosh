@@ -328,8 +328,12 @@ fi
 # killed when memory runs out, before the app itself.
 item kiosk
 if [[ "${KIOSK:-true}" == true ]]; then
-  if ! dpkg -s cog >/dev/null 2>&1; then
-    "${APT[@]}" update && "${APT[@]}" install -y --no-install-recommends cog >/dev/null
+  # libgles2: WebKit's renderer dlopen()s libGLESv2 and crashes without it; no package depends on it.
+  kiosk_missing=()
+  for pkg in cog libgles2; do dpkg -s "$pkg" >/dev/null 2>&1 || kiosk_missing+=("$pkg"); done
+  if ((${#kiosk_missing[@]})); then
+    "${APT[@]}" update && "${APT[@]}" install -y --no-install-recommends "${kiosk_missing[@]}" >/dev/null
+    systemctl restart --no-block spotosh-kiosk.service 2>/dev/null || true
   fi
   if put /etc/systemd/system/spotosh-kiosk.service <<EOF
 [Unit]
@@ -344,6 +348,9 @@ ExecStartPre=/bin/sh -c 'until grep -qx connected /sys/class/drm/card*-HDMI-*/st
 ExecStartPre=/bin/sh -c 'until curl -fs -o /dev/null --max-time 5 ${KIOSK_URL}; do sleep 5; done'
 ExecStart=/usr/bin/cog --platform=drm ${KIOSK_URL}
 TimeoutStartSec=infinity
+# Somewhere writable for the font cache (otherwise rebuilt at every start).
+CacheDirectory=spotosh-kiosk
+Environment=XDG_CACHE_HOME=/var/cache/spotosh-kiosk
 Restart=always
 RestartSec=5
 TTYPath=/dev/tty1
