@@ -14,6 +14,7 @@ ENV_FILE="${ENV_FILE:-.env.production}"
 IMAGE_PREFIX="${IMAGE_PREFIX:-ghcr.io/dwesh163/spotosh}"
 APP_URL="${APP_URL:-http://localhost:3000}"   # as seen from the host itself
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-240}"        # seconds; the Pi is slow to start Next.js
+KIOSK_URL_GIVEN="${KIOSK_URL:+yes}"
 KIOSK_URL="${KIOSK_URL:-http://localhost:3000/display?lite=1}"  # shown on the Pi's screen (lite: no CPU-drawn effects)
 REQUIRED_ENV=(AUTH_URL AUTH_SECRET AUTH_GITHUB_ID AUTH_GITHUB_SECRET)
 
@@ -48,7 +49,7 @@ ${BOLD}Environment:${RESET}
   DEPLOY_DIR      directory on host   (${DIR})
   ENV_FILE        local env file      (${ENV_FILE}), replaces the host's .env when present
   HEALTH_TIMEOUT  seconds to wait for the stack to answer (${HEALTH_TIMEOUT})
-  KIOSK_URL       page shown on the screen (${KIOSK_URL})
+  KIOSK_URL       page shown on the screen (${KIOSK_URL}, plus &key=DISPLAY_KEY when set)
 EOF
 }
 
@@ -100,6 +101,20 @@ if [[ -f "$ENV_FILE" ]]; then
   ok "${ENV_FILE} defines ${REQUIRED_ENV[*]}"
 else
   warn "no ${ENV_FILE}: the host's .env is left as it is"
+fi
+
+# DISPLAY_KEY lets the kiosk's screen control playback without a session: it goes in its URL,
+# last, so that `${KIOSK_URL%%&key=*}` shows the URL without it.
+DISPLAY_KEY="$([[ -f "$ENV_FILE" ]] && sed -n 's/^DISPLAY_KEY=//p' "$ENV_FILE" | tail -1 || true)"
+if [[ -n "$DISPLAY_KEY" ]]; then
+  [[ "$DISPLAY_KEY" =~ ^[A-Za-z0-9_-]{32,}$ ]] \
+    || die "${ENV_FILE}: DISPLAY_KEY must be 32+ letters, digits, - or _ (openssl rand -hex 32)"
+  if [[ -z "$KIOSK_URL_GIVEN" ]]; then
+    KIOSK_URL+="&key=${DISPLAY_KEY}"
+    ok "kiosk: controls on the screen (DISPLAY_KEY)"
+  fi
+else
+  info "no DISPLAY_KEY: the kiosk's screen shows no controls"
 fi
 
 # Each image must exist in the registry, or the host would pull nothing and keep the old stack.
@@ -379,7 +394,7 @@ if [[ "${KIOSK:-true}" == true ]]; then
   fi
   if put /etc/systemd/system/spotosh-kiosk.service <<EOF
 [Unit]
-Description=spotosh kiosk: ${KIOSK_URL} on the screen
+Description=spotosh kiosk: ${KIOSK_URL%%&key=*} on the screen
 After=docker.service network-online.target systemd-user-sessions.service
 Wants=network-online.target
 Conflicts=getty@tty1.service
@@ -387,7 +402,7 @@ Conflicts=getty@tty1.service
 [Service]
 # Waits for a screen to be plugged in (cog cannot start without one), then for the app.
 ExecStartPre=/bin/sh -c 'until grep -qx connected /sys/class/drm/card*-HDMI-*/status 2>/dev/null; do sleep 10; done'
-ExecStartPre=/bin/sh -c 'until curl -fs -o /dev/null --max-time 5 ${KIOSK_URL}; do sleep 5; done'
+ExecStartPre=/bin/sh -c 'until curl -fs -o /dev/null --max-time 5 "${KIOSK_URL}"; do sleep 5; done'
 ExecStart=/usr/bin/cog --platform=drm ${KIOSK_URL}
 TimeoutStartSec=infinity
 # Somewhere writable for the font cache (otherwise rebuilt at every start).
@@ -410,9 +425,9 @@ EOF
     systemctl daemon-reload
     systemctl enable spotosh-kiosk.service >/dev/null 2>&1
     if compgen -G '/dev/dri/card*' >/dev/null; then
-      systemctl restart --no-block spotosh-kiosk.service && done_ "cog on ${KIOSK_URL}"
+      systemctl restart --no-block spotosh-kiosk.service && done_ "cog on ${KIOSK_URL%%&key=*}"
     else
-      note "cog on ${KIOSK_URL}, after a reboot (no KMS screen yet)"; reboot_needed
+      note "cog on ${KIOSK_URL%%&key=*}, after a reboot (no KMS screen yet)"; reboot_needed
     fi
   elif ! systemctl is-enabled spotosh-kiosk.service >/dev/null 2>&1; then
     systemctl enable spotosh-kiosk.service >/dev/null 2>&1 && done_ "enabled"
@@ -436,7 +451,7 @@ if $DRY_RUN; then
     info "host setup (as root):"
     grep -E '^item ' <<< "$HOST_SETUP" | sed -E 's/^item "?([^"]*)"?$/      - \1/'
   fi
-  if $KIOSK; then info "kiosk: cog on ${KIOSK_URL}"; else info "kiosk: off"; fi
+  if $KIOSK; then info "kiosk: cog on ${KIOSK_URL%%&key=*}"; else info "kiosk: off"; fi
   info "compose file:"
   render_compose | grep -E 'image:|mem_limit:' | sed 's/^ */      /'
   if [[ -f "$ENV_FILE" ]]; then
@@ -559,7 +574,7 @@ ok "GET ${APP_URL}/display -> 200"
 
 if $KIOSK; then
   case "$(remote "systemctl is-active spotosh-kiosk.service" 2>/dev/null || true)" in
-    active) ok "kiosk: cog showing ${KIOSK_URL}" ;;
+    active) ok "kiosk: cog showing ${KIOSK_URL%%&key=*}" ;;
     activating) ok "kiosk: starting" ;;
     *) warn "kiosk not running yet (it starts after a reboot if the screen driver is not loaded)" ;;
   esac
