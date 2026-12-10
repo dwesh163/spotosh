@@ -84,6 +84,8 @@ flowchart LR
    AUTH_GITHUB_SECRET=<your GitHub OAuth client secret>
    # Optional: comma-separated GitHub logins allowed to sign in (empty = any GitHub account)
    ALLOWED_USERNAMES=
+   # Optional: lets /display?key=<this> control playback without a session (openssl rand -hex 32)
+   DISPLAY_KEY=
    ```
 
 3. Build and start both services:
@@ -147,7 +149,7 @@ Push the `[version]` commit and wait for the pipeline to finish before deploying
 
 1. **Checks locally** the tools, the versions, `.env.production` (every required variable set, no placeholder) and that both images are published on GHCR.
 2. **Tunes the host**, idempotently: Docker if missing, compressed swap in RAM (zram, lz4) instead of DietPi's swap file on the SD card, earlyoom, no desktop or display manager, unused services masked, automatic updates at night, a capped journal, `gpu_mem=32` and the memory cgroup that Docker needs for `mem_limit` (these two need a reboot).
-3. **Shows the app on the screen** with [cog](https://github.com/Igalia/cog), a WPE WebKit browser that draws straight to the screen (DRM/KMS) without X or a compositor, in a fraction of Chromium's memory. It opens `http://localhost:3000/display?lite=1` (the display without the blurs and animations that cost CPU on the Pi) once the app answers (`KIOSK_URL` to change it).
+3. **Shows the app on the screen** with [cog](https://github.com/Igalia/cog), a WPE WebKit browser that draws straight to the screen (DRM/KMS) without X or a compositor, in a fraction of Chromium's memory. It opens `http://localhost:3000/display?lite=1` (the display without the blurs and animations that cost CPU on the Pi) once the app answers (`KIOSK_URL` to change it). When `.env.production` sets `DISPLAY_KEY`, `&key=<DISPLAY_KEY>` is added so that the screen shows the play, previous, next and volume buttons; the key is hidden in the script's output.
 4. **Uploads** the compose file (without the `build:` blocks, image tags pinned to the local versions, diff shown) and `.env.production` as the host's `.env`, readable by root only. Without a local `.env.production`, the host's `.env` is kept.
 5. **Pulls and restarts** the stack, one image at a time to spare the SD card.
 6. **Verifies** that every container runs the expected image and is healthy, and that `/display` answers 200 from the host, then shows memory, swap and disk use.
@@ -166,6 +168,7 @@ Push the `[version]` commit and wait for the pipeline to finish before deploying
 | `MUSIC_SERVER_URL` | yes | URL of the music server, e.g. `http://localhost:4000` |
 | `AUTH_URL` | in production | Public URL of the web app, used to build OAuth callbacks |
 | `ALLOWED_USERNAMES` | no | Comma-separated GitHub logins allowed to sign in. Unset or empty means any GitHub account |
+| `DISPLAY_KEY` | no | Key that lets `/display?key=...` (the kiosk) show and use the controls without a session. At least 32 letters, digits, `-` or `_`: generate with `openssl rand -hex 32`. Unset means only a signed-in user sees the controls on `/display` |
 | `LOG_FILE` | no | Path of the log file. Defaults to `logs/web.log` |
 
 A missing required variable stops the app at startup with the name of the variable.
@@ -255,7 +258,8 @@ To cut a release, bump the version in `web/package.json` (and `server/package.js
 
 - **The music server has no authentication of its own.** It trusts the `X-User` header, which is only used for logging and listener counts. Never expose port 4000 to an untrusted network. The production compose file only `expose`s it to the web container, while the dev compose file publishes it on the host.
 - **Access control is GitHub sign-in**, plus the optional `ALLOWED_USERNAMES` allowlist. Without it, any GitHub account that can reach the web app can sign in and control playback: set it, or keep the app on a private network or behind a reverse proxy.
-- Every page and every `/api/*` route requires a session, and every server action and route handler checks it again. Only the login page and `/api/auth/*` are public.
+- Every page and every `/api/*` route requires a session, and every server action and route handler checks it again. Only the login page, `/api/auth/*`, `/display` and its read-only event stream are public.
+- **`DISPLAY_KEY` is a password for playback controls.** Anyone with the kiosk's URL can pause, skip and change the volume without signing in (but not queue tracks or see anything else). It is stored in the kiosk's systemd unit on the host, which any local user can read: keep it secret, and change it if it leaks.
 
 ## Disclaimer
 
