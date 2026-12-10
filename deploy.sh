@@ -14,7 +14,7 @@ ENV_FILE="${ENV_FILE:-.env.production}"
 IMAGE_PREFIX="${IMAGE_PREFIX:-ghcr.io/dwesh163/spotosh}"
 APP_URL="${APP_URL:-http://localhost:3000}"   # as seen from the host itself
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-240}"        # seconds; the Pi is slow to start Next.js
-KIOSK_URL="${KIOSK_URL:-http://localhost:3000/display}"  # shown on the Pi's screen
+KIOSK_URL="${KIOSK_URL:-http://localhost:3000/display?lite=1}"  # shown on the Pi's screen (lite: no CPU-drawn effects)
 REQUIRED_ENV=(AUTH_URL AUTH_SECRET AUTH_GITHUB_ID AUTH_GITHUB_SECRET)
 
 # ── output ────────────────────────────────────────────────────────────────────────────────────

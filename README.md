@@ -147,7 +147,7 @@ Push the `[version]` commit and wait for the pipeline to finish before deploying
 
 1. **Checks locally** the tools, the versions, `.env.production` (every required variable set, no placeholder) and that both images are published on GHCR.
 2. **Tunes the host**, idempotently: Docker if missing, compressed swap in RAM (zram, lz4) instead of DietPi's swap file on the SD card, earlyoom, no desktop or display manager, unused services masked, automatic updates at night, a capped journal, `gpu_mem=32` and the memory cgroup that Docker needs for `mem_limit` (these two need a reboot).
-3. **Shows the app on the screen** with [cog](https://github.com/Igalia/cog), a WPE WebKit browser that draws straight to the screen (DRM/KMS) without X or a compositor, in a fraction of Chromium's memory. It opens `http://localhost:3000/display` once the app answers (`KIOSK_URL` to change it).
+3. **Shows the app on the screen** with [cog](https://github.com/Igalia/cog), a WPE WebKit browser that draws straight to the screen (DRM/KMS) without X or a compositor, in a fraction of Chromium's memory. It opens `http://localhost:3000/display?lite=1` (the display without the blurs and animations that cost CPU on the Pi) once the app answers (`KIOSK_URL` to change it).
 4. **Uploads** the compose file (without the `build:` blocks, image tags pinned to the local versions, diff shown) and `.env.production` as the host's `.env`, readable by root only. Without a local `.env.production`, the host's `.env` is kept.
 5. **Pulls and restarts** the stack, one image at a time to spare the SD card.
 6. **Verifies** that every container runs the expected image and is healthy, and that `/display` answers 200 from the host, then shows memory, swap and disk use.
