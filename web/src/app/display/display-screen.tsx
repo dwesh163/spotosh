@@ -76,7 +76,12 @@ export function DisplayScreen({ lite }: { lite: boolean }) {
           </h1>
           <p className="text-[4.5vmin] text-muted truncate">{current?.artist ?? ""}</p>
           {current?.addedBy && (
-            <p className="flex items-center gap-[1.5vmin] text-[2.8vmin] text-muted min-w-0 portrait:justify-center">
+            <p
+              className={cn(
+                "self-start portrait:self-center max-w-full flex items-center gap-[1.4vmin] rounded-full py-[0.8vmin] pl-[0.8vmin] pr-[2.4vmin] text-[2.6vmin] text-muted",
+                lite ? "bg-card" : "bg-white/10"
+              )}
+            >
               <Avatar adder={current.addedBy} className="h-[5vmin] w-[5vmin] text-[2.4vmin]" />
               <span className="truncate">
                 Ajouté par{" "}
@@ -120,22 +125,23 @@ export function DisplayScreen({ lite }: { lite: boolean }) {
               iconSize={32}
               className="h-[11vmin] w-[11vmin] rounded-[1.5vmin] object-cover shrink-0"
             />
-            <div key={next.id} className={cn("min-w-0", !lite && "animate-fade-up")}>
+            <div key={next.id} className={cn("min-w-0 flex-1", !lite && "animate-fade-up")}>
               <p className="text-[4.2vmin] font-bold leading-tight truncate">{next.title}</p>
-              <p className="text-[3.2vmin] text-muted truncate">
-                {next.artist}
-                {next.addedBy && (
-                  <span className="opacity-70">
-                    {" · ajouté par "}
-                    <Avatar
-                      adder={next.addedBy}
-                      className="h-[3.4vmin] w-[3.4vmin] text-[1.8vmin] mr-[0.8vmin] -mt-[0.4vmin]"
-                    />
-                    {next.addedBy.name}
-                  </span>
-                )}
-              </p>
+              <p className="text-[3.2vmin] text-muted truncate">{next.artist}</p>
             </div>
+            {next.addedBy && (
+              <div className="shrink-0 flex items-center gap-[1.6vmin] pl-[2vmin]">
+                <div className="text-right">
+                  <p className="text-[2vmin] font-mono uppercase tracking-[0.2em] text-muted">
+                    Ajouté par
+                  </p>
+                  <p className="text-[3vmin] font-semibold max-w-[30vmin] truncate">
+                    {next.addedBy.name}
+                  </p>
+                </div>
+                <Avatar adder={next.addedBy} className="h-[7vmin] w-[7vmin] text-[3vmin]" />
+              </div>
+            )}
           </>
         ) : (
           <p className="text-[3.6vmin] text-muted">File d'attente vide</p>

@@ -20,9 +20,17 @@ export const TrackInfo = ({ current }: TrackInfoProps) => {
 
   return (
     <div className="min-h-12 animate-fade-up">
-      <p className="text-[19px] font-extrabold mb-1 leading-[1.2] overflow-hidden whitespace-nowrap text-ellipsis">
-        {current.title}
-      </p>
+      <div className="flex items-center gap-2 mb-1">
+        <p className="flex-1 min-w-0 text-[19px] font-extrabold leading-[1.2] overflow-hidden whitespace-nowrap text-ellipsis">
+          {current.title}
+        </p>
+        {current.addedBy && (
+          <span title={`Added by ${current.addedBy.name}`} className="flex shrink-0">
+            <Avatar adder={current.addedBy} className="w-7 h-7 text-[12px]" />
+            <span className="sr-only">Added by {current.addedBy.name}</span>
+          </span>
+        )}
+      </div>
       <p className="text-[13px] text-muted overflow-hidden whitespace-nowrap text-ellipsis">
         <Link
           href={`/artist/${encodeURIComponent(current.artist)}`}
@@ -42,14 +50,6 @@ export const TrackInfo = ({ current }: TrackInfoProps) => {
           </Fragment>
         )}
       </p>
-      {current.addedBy && (
-        <p className="flex items-center gap-1.5 text-[11px] text-muted mt-1.5 min-w-0">
-          <Avatar adder={current.addedBy} className="w-4 h-4 text-[9px]" />
-          <span className="overflow-hidden whitespace-nowrap text-ellipsis">
-            Added by <span className="text-foreground font-semibold">{current.addedBy.name}</span>
-          </span>
-        </p>
-      )}
     </div>
   );
 };
