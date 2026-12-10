@@ -389,6 +389,7 @@ export class Player {
 
     this.queue = this.queue.filter((queued) => queued.id !== item.id);
     this.current = item;
+    this.dropStaleResolutions();
     this.phase = "loading";
     this.positionMs = options.startAtMs ?? 0;
     this.durationMs = item.durationMs;
@@ -518,10 +519,17 @@ export class Player {
   }
 
   private preloadNext(): void {
+    this.dropStaleResolutions();
     // While a track is loading it has priority over any background resolution.
     if (this.phase !== "ready") return;
     const head = this.queue[0];
     if (head) this.resolver.prefetch(head);
+  }
+
+  /** Only the current and next tracks are worth resolving: cancel the searches for the others. */
+  private dropStaleResolutions(): void {
+    const keep = [this.current, this.queue[0]].filter((item): item is QueueItem => !!item);
+    this.resolver.keepOnly(keep);
   }
 
   // ── engine events ────────────────────────────────────────────────────────────────────────

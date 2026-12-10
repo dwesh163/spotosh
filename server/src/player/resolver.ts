@@ -27,7 +27,24 @@ export interface Resolver {
   /** Start resolving in the background so the track starts instantly when its turn comes. */
   prefetch(item: QueueItem): void;
   invalidate(item: QueueItem): void;
+  /**
+   * Cancels the resolutions still running for any other track: a skipped track's search would
+   * otherwise hold yt-dlp while the track being skipped to waits.
+   */
+  keepOnly(items: QueueItem[]): void;
 }
+
+/** A resolution, finished or not, and what is needed to hurry or cancel it. */
+type Entry = {
+  promise: Promise<ResolvedStream>;
+  abort: AbortController;
+  /** Someone is waiting to hear this track: its yt-dlp runs go first. */
+  urgent: boolean;
+  done: boolean;
+};
+
+/** How a resolution runs: cancelled by `signal`, ahead of the others while `urgent()`. */
+type Run = { signal: AbortSignal; urgent: () => boolean };
 
 type Candidate = { id: string; duration: number | null; title: string; live: boolean };
 
@@ -126,7 +143,7 @@ async function withTimeouts<T>(
 }
 
 export class YtdlpResolver implements Resolver {
-  private cache = new Map<string, Promise<ResolvedStream>>();
+  private cache = new Map<string, Entry>();
   /** True once an extraction has succeeded: the player is cached and extractions are fast. */
   private warm = false;
 
@@ -134,53 +151,82 @@ export class YtdlpResolver implements Resolver {
     const key = keyOf(item);
     if (options.fresh) this.cache.delete(key);
 
-    let entry = this.cache.get(key);
+    const entry = this.cache.get(key);
     if (entry && !options.exclude?.length) {
-      const stream = await entry.catch(() => null);
-      if (stream && stream.expiresAt - EXPIRY_MARGIN_MS > Date.now()) {
-        return raceAbort(Promise.resolve(stream), options.signal);
-      }
-      this.cache.delete(key);
-      entry = undefined;
+      // A prefetch still running: now someone is waiting for it.
+      entry.urgent = true;
+      const stream = await raceAbort(entry.promise, options.signal).catch((err) => {
+        if (options.signal?.aborted) throw err;
+        return null; // failed or cancelled: resolve again below
+      });
+      if (stream && stream.expiresAt - EXPIRY_MARGIN_MS > Date.now()) return stream;
+      if (this.cache.get(key) === entry) this.cache.delete(key);
     }
 
-    // Not tied to the caller's signal: a skipped track's resolution still warms the cache.
-    const promise = this.resolveUncached(item, options.exclude ?? []);
-    this.remember(key, promise);
-    return raceAbort(promise, options.signal);
+    // Not tied to the caller's signal: one that gives up (a deadline) still warms the cache.
+    // Only keepOnly cancels it, once the track is no longer current or next.
+    const started = this.start(key, item, options.exclude ?? [], true);
+    return raceAbort(started.promise, options.signal);
   }
 
   prefetch(item: QueueItem): void {
     const key = keyOf(item);
     if (this.cache.has(key)) return;
     log.info(`prefetching "${item.artist} - ${item.title}"`);
-    const promise = this.resolveUncached(item, []);
-    this.remember(key, promise);
-    promise.catch((err) =>
-      log.warn(`prefetch failed for "${item.title}":`, err instanceof Error ? err.message : err)
-    );
+    this.start(key, item, [], false).promise.catch((err) => {
+      if (!(err instanceof AbortedError))
+        log.warn(`prefetch failed for "${item.title}":`, err instanceof Error ? err.message : err);
+    });
   }
 
   invalidate(item: QueueItem): void {
     this.cache.delete(keyOf(item));
   }
 
-  private remember(key: string, promise: Promise<ResolvedStream>) {
-    this.cache.set(key, promise);
-    // A failed resolution must not be served again from the cache.
-    promise.catch(() => {
-      if (this.cache.get(key) === promise) this.cache.delete(key);
+  keepOnly(items: QueueItem[]): void {
+    const kept = new Set(items.map(keyOf));
+    for (const [key, entry] of this.cache) {
+      if (entry.done || kept.has(key)) continue;
+      log.info(`cancelled resolving "${key.replace("\u0000", " - ")}"`);
+      entry.abort.abort();
+      this.cache.delete(key);
+    }
+  }
+
+  private start(key: string, item: QueueItem, exclude: string[], urgent: boolean): Entry {
+    const abort = new AbortController();
+    // `promise` is set right below: the run needs the entry to read `urgent`.
+    const entry: Entry = { promise: Promise.resolve() as never, abort, urgent, done: false };
+    entry.promise = this.resolveUncached(item, exclude, {
+      signal: abort.signal,
+      urgent: () => entry.urgent,
     });
+    this.cache.set(key, entry);
+    entry.promise.then(
+      () => {
+        entry.done = true;
+      },
+      () => {
+        entry.done = true;
+        // A failed resolution must not be served again from the cache.
+        if (this.cache.get(key) === entry) this.cache.delete(key);
+      }
+    );
     while (this.cache.size > CACHE_MAX) {
       const oldest = this.cache.keys().next().value;
       if (oldest === undefined) break;
       this.cache.delete(oldest);
     }
+    return entry;
   }
 
-  private async resolveUncached(item: QueueItem, exclude: string[]): Promise<ResolvedStream> {
+  private async resolveUncached(
+    item: QueueItem,
+    exclude: string[],
+    run: Run
+  ): Promise<ResolvedStream> {
     try {
-      return await this.search(item, exclude);
+      return await this.search(item, exclude, run);
     } catch (err) {
       // An extractor error usually means yt-dlp is stale: update once, then try again.
       if (
@@ -188,13 +234,13 @@ export class YtdlpResolver implements Resolver {
         err.code === "extractor" &&
         (await updateYtdlp(err.message))
       ) {
-        return this.search(item, exclude);
+        return this.search(item, exclude, run);
       }
       throw err;
     }
   }
 
-  private async search(item: QueueItem, exclude: string[]): Promise<ResolvedStream> {
+  private async search(item: QueueItem, exclude: string[], run: Run): Promise<ResolvedStream> {
     const query = `${item.artist} ${item.title}`.trim();
     const started = Date.now();
 
@@ -206,7 +252,7 @@ export class YtdlpResolver implements Resolver {
           "%(.{id,duration,live_status,title})j",
           `ytsearch${SEARCH_RESULTS}:${query}`,
         ],
-        { timeoutMs }
+        { timeoutMs, ...run }
       )
     );
     const candidates = rankCandidates(parseCandidates(stdout), item.durationMs).filter(
@@ -219,7 +265,7 @@ export class YtdlpResolver implements Resolver {
     let lastError: unknown;
     for (const candidate of candidates.slice(0, MAX_ATTEMPTS)) {
       try {
-        const stream = await this.extract(candidate.id);
+        const stream = await this.extract(candidate.id, run);
         log.info(`"${query}" -> ${candidate.id} "${candidate.title}" in ${Date.now() - started}ms`);
         return stream;
       } catch (err) {
@@ -234,7 +280,7 @@ export class YtdlpResolver implements Resolver {
     throw lastError;
   }
 
-  private async extract(videoId: string): Promise<ResolvedStream> {
+  private async extract(videoId: string, run?: Run): Promise<ResolvedStream> {
     const timeouts = this.warm ? EXTRACT_TIMEOUTS_MS : COLD_EXTRACT_TIMEOUTS_MS;
     const stdout = await withTimeouts(timeouts, (timeoutMs) =>
       runYtdlp(
@@ -245,7 +291,7 @@ export class YtdlpResolver implements Resolver {
           "bestaudio/best",
           `https://www.youtube.com/watch?v=${videoId}`,
         ],
-        { timeoutMs }
+        { timeoutMs, ...run }
       )
     );
     const info = JSON.parse(stdout) as {

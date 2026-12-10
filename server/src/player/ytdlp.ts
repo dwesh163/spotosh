@@ -53,34 +53,49 @@ export function classify(stderr: string): { code: ErrorCode; message: string } {
   return { code: "extractor", message: short };
 }
 
-class Semaphore {
-  private waiting: Array<() => void> = [];
+type Waiter = { wake: () => void; urgent: () => boolean };
+
+/**
+ * Limits how many yt-dlp run at once. A free slot goes to the first urgent waiter (the track
+ * someone is waiting to hear), then to the others in order. `urgent` is asked at that moment,
+ * not when queuing: a prefetch becomes urgent when its track starts playing.
+ */
+export class Semaphore {
+  private waiting: Waiter[] = [];
   private free: number;
   constructor(size: number) {
     this.free = size;
   }
-  async acquire(signal?: AbortSignal): Promise<() => void> {
+  async acquire(signal?: AbortSignal, urgent: () => boolean = () => false): Promise<() => void> {
+    if (signal?.aborted) throw new AbortedError();
     if (this.free > 0) {
       this.free--;
       return () => this.release();
     }
     await new Promise<void>((resolve, reject) => {
-      const wake = () => {
-        signal?.removeEventListener("abort", onAbort);
-        resolve();
+      const waiter: Waiter = {
+        wake: () => {
+          signal?.removeEventListener("abort", onAbort);
+          resolve();
+        },
+        urgent,
       };
       const onAbort = () => {
-        this.waiting = this.waiting.filter((w) => w !== wake);
+        this.waiting = this.waiting.filter((w) => w !== waiter);
         reject(new AbortedError());
       };
       signal?.addEventListener("abort", onAbort, { once: true });
-      this.waiting.push(wake);
+      this.waiting.push(waiter);
     });
     return () => this.release();
   }
   private release() {
-    const next = this.waiting.shift();
-    if (next) next();
+    const index = Math.max(
+      0,
+      this.waiting.findIndex((w) => w.urgent())
+    );
+    const [next] = this.waiting.splice(index, 1);
+    if (next) next.wake();
     else this.free++;
   }
 }
@@ -109,10 +124,9 @@ function baseArgs(): string[] {
 
 export async function runYtdlp(
   args: string[],
-  { signal, timeoutMs }: { signal?: AbortSignal; timeoutMs: number }
+  { signal, timeoutMs, urgent }: { signal?: AbortSignal; timeoutMs: number; urgent?: () => boolean }
 ): Promise<string> {
-  if (signal?.aborted) throw new AbortedError();
-  const release = await slots.acquire(signal);
+  const release = await slots.acquire(signal, urgent);
   try {
     return await new Promise<string>((resolve, reject) => {
       const child = execFile(

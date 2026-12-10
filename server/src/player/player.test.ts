@@ -95,6 +95,11 @@ class FakeResolver implements Resolver {
   invalidate(item: QueueItem) {
     this.invalidated.push(item.title);
   }
+  /** The titles kept by each keepOnly call. */
+  kept: string[][] = [];
+  keepOnly(items: QueueItem[]) {
+    this.kept.push(items.map((item) => item.title));
+  }
 }
 
 const stream = (name: string): ResolvedStream => ({
@@ -187,6 +192,14 @@ describe("starting playback", () => {
     player.add([track("A"), track("B")]);
     await settle();
     expect(resolver.prefetched).toContain("B");
+  });
+
+  test("skipping keeps resolving only the new track and the one after it", async () => {
+    player.add([track("A"), track("B"), track("C"), track("D")]);
+    await settle();
+    player.skip();
+    await settle();
+    expect(resolver.kept.at(-1)).toEqual(["B", "C"]);
   });
 });
 
