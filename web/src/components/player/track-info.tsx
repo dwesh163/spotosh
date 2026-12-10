@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Fragment } from "react";
+import { Avatar } from "@/components/ui/avatar";
 import type { QueueItem } from "@/types/music";
 
 type TrackInfoProps = {
@@ -41,6 +42,14 @@ export const TrackInfo = ({ current }: TrackInfoProps) => {
           </Fragment>
         )}
       </p>
+      {current.addedBy && (
+        <p className="flex items-center gap-1.5 text-[11px] text-muted mt-1.5 min-w-0">
+          <Avatar adder={current.addedBy} className="w-4 h-4 text-[9px]" />
+          <span className="overflow-hidden whitespace-nowrap text-ellipsis">
+            Added by <span className="text-foreground font-semibold">{current.addedBy.name}</span>
+          </span>
+        </p>
+      )}
     </div>
   );
 };

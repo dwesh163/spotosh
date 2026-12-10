@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { BadRequestError, InternalServerError, NotFoundError, RuleError } from "@/constants/errors";
-import { getUser } from "@/lib/auth/server";
+import { getIdentity } from "@/lib/auth/server";
 import { logError } from "@/lib/log";
 import { required } from "@/lib/utils";
 
@@ -25,7 +25,7 @@ export async function musicApi<S extends z.ZodType | undefined = undefined>(
   path: string,
   { method = "GET", body, schema, signal }: Options<S> = {}
 ): Promise<S extends z.ZodType ? z.infer<S> : undefined> {
-  const user = await getUser();
+  const { user, name, avatar } = await getIdentity();
 
   let res: Response;
   try {
@@ -34,6 +34,8 @@ export async function musicApi<S extends z.ZodType | undefined = undefined>(
       cache: "no-store",
       headers: {
         "X-User": encodeURIComponent(user),
+        ...(name ? { "X-User-Name": encodeURIComponent(name) } : {}),
+        ...(avatar ? { "X-User-Avatar": encodeURIComponent(avatar) } : {}),
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,

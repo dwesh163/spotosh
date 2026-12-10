@@ -7,6 +7,15 @@ export type QueueItem = {
   artwork: string;
   durationMs: number;
   addedAt: number;
+  /** Whoever queued it; null for a recommendation added on its own. */
+  addedBy: Adder | null;
+};
+
+/** Who added a track, as others see them: never the email that identifies them. */
+export type Adder = {
+  name: string;
+  /** Profile picture URL (https), or "" when there is none. */
+  avatar: string;
 };
 
 export type HistoryItem = QueueItem & { playedAt: number };

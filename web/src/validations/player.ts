@@ -4,6 +4,8 @@ import { trackSchema } from "./track";
 export const queueItemSchema = trackSchema.extend({
   id: z.string(),
   addedAt: z.number(),
+  /** Who queued it; null for a recommendation (or a server older than this field). */
+  addedBy: z.object({ name: z.string(), avatar: z.string() }).nullable().default(null),
 });
 
 export const historyItemSchema = queueItemSchema.extend({ playedAt: z.number() });

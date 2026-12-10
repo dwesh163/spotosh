@@ -169,6 +169,17 @@ describe("starting playback", () => {
     expect(saved[0]?.title).toBe("A");
   });
 
+  test("every queued item keeps who added it, and the history too", async () => {
+    const ada = { name: "Ada", avatar: "https://avatars.example/ada.png" };
+    player.add([track("A"), track("B")], "append", ada);
+    player.add([track("C")]);
+    await settle();
+
+    expect(player.snapshot().current?.addedBy).toEqual(ada);
+    expect(player.snapshot().queue.map((q) => q.addedBy)).toEqual([ada, null]);
+    expect(saved[0]?.addedBy).toEqual(ada);
+  });
+
   test("adding to the queue while PAUSED does not interrupt the paused track", async () => {
     player.add([track("A")]);
     await settle();

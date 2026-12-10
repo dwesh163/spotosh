@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { reorderQueue } from "@/actions/queue";
 import { Cover } from "@/components/track/cover";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useMutation } from "@/hooks/mutation";
 import { cn, fmtTime } from "@/lib/utils";
@@ -138,6 +139,14 @@ export const QueueList = ({ queue, onRemove }: QueueListProps) => {
                   </Fragment>
                 )}
               </p>
+              {item.addedBy && (
+                <p className="flex items-center gap-1 text-[10px] text-muted mt-0.5 min-w-0">
+                  <Avatar adder={item.addedBy} className="w-3.5 h-3.5 text-[8px]" />
+                  <span className="opacity-70 overflow-hidden whitespace-nowrap text-ellipsis">
+                    Added by {item.addedBy.name}
+                  </span>
+                </p>
+              )}
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <span className="text-[11px] text-muted font-mono">{fmtTime(item.durationMs)}</span>
