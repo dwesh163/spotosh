@@ -40,6 +40,7 @@ flowchart LR
 ### Why playback is reliable
 
 - Every load carries a generation token: a track that was skipped while still resolving can never start late.
+- Skipping cancels the searches for tracks that are neither playing nor next, and the track someone is waiting to hear goes ahead of any background resolution: skipping several tracks in a row costs one search, not one per track.
 - `mpv` stays up between tracks, and tells the server why a file ended (`end-file` reason), so the server never guesses from an exit code.
 - A refused or expired stream URL is re-resolved once, excluding the video that failed. A stream that dies mid-song resumes from the same position. A stalled stream is detected after 20 s.
 - After three tracks in a row fail, playback stops with an explanation instead of hammering YouTube, and the automatic radio stays off until the error is dismissed.
