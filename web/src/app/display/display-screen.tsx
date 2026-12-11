@@ -126,7 +126,7 @@ export function DisplayScreen({
             <p
               className={cn(
                 "self-start portrait:self-center max-w-full flex items-center gap-[1.4vmin] rounded-full py-[0.8vmin] pl-[0.8vmin] pr-[2.4vmin] text-[2.6vmin] text-muted",
-                lite ? "bg-card" : "bg-white/10"
+                lite ? "bg-card/60" : "bg-white/10"
               )}
             >
               <Avatar adder={current.addedBy} className="h-[5vmin] w-[5vmin] text-[2.4vmin]" />
@@ -154,7 +154,7 @@ export function DisplayScreen({
       <section
         className={cn(
           "relative shrink-0 flex items-center gap-[3vmin] rounded-[2.5vmin] p-[2.5vmin]",
-          lite ? "bg-card" : "bg-black/35 backdrop-blur-md"
+          lite ? "bg-card/60" : "bg-black/35 backdrop-blur-md"
         )}
       >
         <span className="text-[2.6vmin] font-mono uppercase tracking-[0.2em] text-muted shrink-0">

@@ -23,7 +23,8 @@ function describe({ kind, by, title, count }: Activity) {
 
 /**
  * Bottom-centre announcements on /display when someone skips or adds a track: each one stays a
- * few seconds, the newest at the bottom. `lite` drops the blur and the animation.
+ * few seconds, the newest at the bottom. `lite` drops the blur and the animation, and keeps them
+ * nearly opaque, as they lie over text.
  */
 export function ActivityAlerts({ lite }: { lite: boolean }) {
   const { activity } = usePlayer();
@@ -62,7 +63,7 @@ export function ActivityAlerts({ lite }: { lite: boolean }) {
             key={item.id}
             className={cn(
               "max-w-full flex items-center gap-[1.8vmin] rounded-full border border-outline py-[1.2vmin] pl-[1.2vmin] pr-[3vmin] text-[3vmin] shadow-2xl",
-              lite ? "bg-card" : "bg-card/90 backdrop-blur-md animate-fade-up"
+              lite ? "bg-card/90" : "bg-card/90 backdrop-blur-md animate-fade-up"
             )}
           >
             {item.by ? (
