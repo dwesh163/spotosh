@@ -33,8 +33,9 @@ export function tinyCover(url: string): string | null {
 }
 
 /**
- * Now-playing screen for a dedicated display. `lite` drops the blurs, translucency and
- * animations: on the host's kiosk they are drawn by the CPU, which they kept busy. `controls`
+ * Now-playing screen for a dedicated display. `lite` drops the blurs and animations: on the
+ * host's kiosk they are drawn by the CPU, which they kept busy. Plain see-through colours stay,
+ * as they cost next to nothing. `controls`
  * adds the transport and volume buttons; `displayKey` lets the kiosk use them without a session.
  */
 export function DisplayScreen({
@@ -210,7 +211,7 @@ function DisplayControls({ lite, displayKey }: { lite: boolean; displayKey?: str
   const button = cn(
     "flex items-center justify-center rounded-[2.5vmin] text-foreground disabled:opacity-30",
     "h-[10vmin] w-[10vmin] [&_svg]:h-[4.5vmin] [&_svg]:w-[4.5vmin]",
-    lite ? "bg-card" : "bg-black/35 backdrop-blur-md active:scale-95 transition-transform"
+    lite ? "bg-card/60" : "bg-black/35 backdrop-blur-md active:scale-95 transition-transform"
   );
   const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
 
@@ -230,7 +231,7 @@ function DisplayControls({ lite, displayKey }: { lite: boolean; displayKey?: str
           type="button"
           className={cn(
             button,
-            "h-[13vmin] w-[13vmin] rounded-[3.25vmin] bg-accent text-black [&_svg]:h-[6vmin] [&_svg]:w-[6vmin]"
+            "h-[13vmin] w-[13vmin] rounded-[3.25vmin] bg-accent/85 text-black [&_svg]:h-[6vmin] [&_svg]:w-[6vmin]"
           )}
           onClick={() => send({ action: !current || state?.paused ? "resume" : "pause" })}
           disabled={!current && queued === 0}
