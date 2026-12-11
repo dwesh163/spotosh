@@ -84,6 +84,8 @@ flowchart LR
    AUTH_GITHUB_SECRET=<your GitHub OAuth client secret>
    # Optional: comma-separated GitHub logins allowed to sign in (empty = any GitHub account)
    ALLOWED_USERNAMES=
+   # Optional: lets /display?key=<this> control playback without a session (openssl rand -hex 32)
+   DISPLAY_KEY=
    ```
 
 3. Build and start both services:
@@ -147,12 +149,12 @@ Push the `[version]` commit and wait for the pipeline to finish before deploying
 
 1. **Checks locally** the tools, the versions, `.env.production` (every required variable set, no placeholder) and that both images are published on GHCR.
 2. **Tunes the host**, idempotently: Docker if missing, compressed swap in RAM (zram, lz4) instead of DietPi's swap file on the SD card, earlyoom, no desktop or display manager, unused services masked, automatic updates at night, a capped journal, `gpu_mem=32` and the memory cgroup that Docker needs for `mem_limit` (these two need a reboot).
-3. **Shows the app on the screen** with [cog](https://github.com/Igalia/cog), a WPE WebKit browser that draws straight to the screen (DRM/KMS) without X or a compositor, in a fraction of Chromium's memory. It opens `http://localhost:3000/display?lite=1` (the display without the blurs and animations that cost CPU on the Pi) once the app answers (`KIOSK_URL` to change it).
+3. **Shows the app on the screen** with [cog](https://github.com/Igalia/cog), a WPE WebKit browser that draws straight to the screen (DRM/KMS) without X or a compositor, in a fraction of Chromium's memory. It opens `http://localhost:3000/display?lite=1` (the display without the blurs and animations that cost CPU on the Pi) once the app answers (`KIOSK_URL` to change it). When `.env.production` sets `DISPLAY_KEY`, `&key=<DISPLAY_KEY>` is added so that the screen shows the play, previous, next and volume buttons, and its progress bar becomes a timeline to tap or drag; the key is hidden in the script's output.
 4. **Uploads** the compose file (without the `build:` blocks, image tags pinned to the local versions, diff shown) and `.env.production` as the host's `.env`, readable by root only. Without a local `.env.production`, the host's `.env` is kept.
 5. **Pulls and restarts** the stack, one image at a time to spare the SD card.
 6. **Verifies** that every container runs the expected image and is healthy, and that `/display` answers 200 from the host, then shows memory, swap and disk use.
 
-`DEPLOY_HOST` and `DEPLOY_DIR` override the target, `ENV_FILE` the local env file, `HEALTH_TIMEOUT` the time allowed for the stack to start. Output is colored on a terminal, unless `NO_COLOR` is set.
+`DEPLOY_HOST` and `DEPLOY_DIR` override the target, `ENV_FILE` the local env file, `HEALTH_TIMEOUT` the time allowed for the stack to start, and `IMAGE_PREFIX` the registry the images come from (default `ghcr.io/dwesh163/spotosh`): set it to deploy images you built and pushed yourself, such as a branch that is not merged yet, tagged with the versions in `web/package.json` and `server/package.json`. Output is colored on a terminal, unless `NO_COLOR` is set.
 
 ## Configuration
 
@@ -166,6 +168,7 @@ Push the `[version]` commit and wait for the pipeline to finish before deploying
 | `MUSIC_SERVER_URL` | yes | URL of the music server, e.g. `http://localhost:4000` |
 | `AUTH_URL` | in production | Public URL of the web app, used to build OAuth callbacks |
 | `ALLOWED_USERNAMES` | no | Comma-separated GitHub logins allowed to sign in. Unset or empty means any GitHub account |
+| `DISPLAY_KEY` | no | Key that lets `/display?key=...` (the kiosk) show and use the controls without a session. At least 32 letters, digits, `-` or `_`: generate with `openssl rand -hex 32`. Unset means only a signed-in user sees the controls on `/display` |
 | `LOG_FILE` | no | Path of the log file. Defaults to `logs/web.log` |
 
 A missing required variable stops the app at startup with the name of the variable.
@@ -192,14 +195,14 @@ Some hosts (cloud providers in particular) are asked by YouTube to prove they ar
 
 ## Music server API
 
-The web app is the only intended client. Every request may carry an `X-User` header (URL-encoded) that is used to attribute actions in the logs and to count listeners. Errors are always `{ "error": { "code", "message" } }`.
+The web app is the only intended client. Every request may carry an `X-User` header (URL-encoded) that is used to attribute actions in the logs and to count listeners, and `X-User-Name` and `X-User-Avatar` headers (URL-encoded) with the name and profile picture shown to others: every queued item records them as `addedBy: { name, avatar }`. An avatar that is not an `https` URL is dropped. Errors are always `{ "error": { "code", "message" } }`.
 
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/health` | Always `200` once the server is up. Reports `engineConnected` (is `mpv` reachable) |
-| `GET` | `/events` | Server-Sent Events: `state` (full snapshot) on every change, `progress` every second while playing, and a keep-alive comment every 10 s |
+| `GET` | `/events` | Server-Sent Events: `state` (full snapshot) on every change, `progress` every second while playing, `activity` when someone skips or adds tracks (`{ id, kind: "skip" \| "add", by, title, count, at }`, announced at the bottom of `/display`; never replayed on connect), and a keep-alive comment every 10 s |
 | `GET` | `/state` | The same snapshot as the `state` event: queue, current track, status, position, volume, mute, listeners, last error |
-| `POST` | `/queue` | Body: `{ "items": [1–200 tracks], "mode": "append" \| "autofill" }`. `autofill` is only accepted while the player is idle with an empty queue and no pending error, so several open tabs cannot fill it twice. Returns `{ accepted, added }`. `429` when the queue holds 1000 items |
+| `POST` | `/queue` | Body: `{ "items": [1–200 tracks], "mode": "append" \| "autofill" }`. `autofill` is only accepted while the player is idle with an empty queue and no pending error, so several open tabs cannot fill it twice. Each added item gets `addedBy` from `X-User-Name` and `X-User-Avatar` (`null` for `autofill`, which is a recommendation). Returns `{ accepted, added }`. `429` when the queue holds 1000 items |
 | `PATCH` | `/queue/reorder` | Body: `{ "ids": [...] }` |
 | `DELETE` | `/queue/:id` | Remove a queued item (`204`) |
 | `GET` | `/history` | The last 50 played tracks, newest first |
@@ -253,9 +256,11 @@ To cut a release, bump the version in `web/package.json` (and `server/package.js
 
 ## Security notes
 
-- **The music server has no authentication of its own.** It trusts the `X-User` header, which is only used for logging and listener counts. Never expose port 4000 to an untrusted network. The production compose file only `expose`s it to the web container, while the dev compose file publishes it on the host.
+- **The music server has no authentication of its own.** It trusts the `X-User`, `X-User-Name` and `X-User-Avatar` headers, which are only used for logging, listener counts and showing who added a track. Never expose port 4000 to an untrusted network. The production compose file only `expose`s it to the web container, while the dev compose file publishes it on the host.
 - **Access control is GitHub sign-in**, plus the optional `ALLOWED_USERNAMES` allowlist. Without it, any GitHub account that can reach the web app can sign in and control playback: set it, or keep the app on a private network or behind a reverse proxy.
-- Every page and every `/api/*` route requires a session, and every server action and route handler checks it again. Only the login page and `/api/auth/*` are public.
+- **`/display` is public and shows who added the current and next tracks**: the GitHub name (or login) and profile picture, never the email.
+- Every page and every `/api/*` route requires a session, and every server action and route handler checks it again. Only the login page, `/api/auth/*`, `/display` and its read-only event stream are public.
+- **`DISPLAY_KEY` is a password for playback controls.** Anyone with the kiosk's URL can pause, skip, seek and change the volume without signing in (but not queue tracks or see anything else). It is stored in the kiosk's systemd unit on the host, which any local user can read: keep it secret, and change it if it leaks.
 
 ## Disclaimer
 

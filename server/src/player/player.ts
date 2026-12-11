@@ -1,7 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { config } from "../config.ts";
 import { logger } from "../log.ts";
-import type { ErrorCode, HistoryItem, PlayerError, QueueItem, Snapshot, Status } from "../types.ts";
+import type {
+  Adder,
+  ErrorCode,
+  HistoryItem,
+  PlayerError,
+  QueueItem,
+  Snapshot,
+  Status,
+} from "../types.ts";
 import {
   type AudioEngine,
   EngineDownError,
@@ -24,7 +32,7 @@ const PREMATURE_END_MS = 10_000;
 const LOAD_DEADLINE_MS = 3 * 60_000;
 const RECENT_COUNT = 10;
 
-export type NewItem = Omit<QueueItem, "id" | "addedAt">;
+export type NewItem = Omit<QueueItem, "id" | "addedAt" | "addedBy">;
 
 export class QueueFullError extends Error {
   constructor() {
@@ -194,7 +202,11 @@ export class Player {
    * `autofill` is how the web app asks for recommendations when nothing is happening. Every
    * open browser tab asks at the same moment; only the first request may win.
    */
-  add(inputs: NewItem[], mode: "append" | "autofill" = "append"): QueueItem[] | null {
+  add(
+    inputs: NewItem[],
+    mode: "append" | "autofill" = "append",
+    addedBy: Adder | null = null
+  ): QueueItem[] | null {
     if (mode === "autofill" && (this.current || this.queue.length > 0 || this.error)) return null;
     if (inputs.length > 0 && this.queue.length >= config.maxQueue) throw new QueueFullError();
 
@@ -203,6 +215,7 @@ export class Player {
       ...input,
       id: randomUUID(),
       addedAt: this.now(),
+      addedBy,
     }));
     if (added.length === 0) return added;
 

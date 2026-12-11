@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { reorderQueue } from "@/actions/queue";
 import { Cover } from "@/components/track/cover";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useMutation } from "@/hooks/mutation";
 import { cn, fmtTime } from "@/lib/utils";
@@ -139,7 +140,25 @@ export const QueueList = ({ queue, onRemove }: QueueListProps) => {
                 )}
               </p>
             </div>
+            {/* Who added it: a column from the middle of the row (empty for a recommendation);
+                on a narrow screen, only the picture next to the duration. */}
+            <div className="hidden md:flex flex-1 min-w-0 items-center gap-2 text-[12px] text-muted">
+              {item.addedBy && (
+                <>
+                  <Avatar adder={item.addedBy} className="w-6 h-6 text-[11px]" />
+                  <span className="overflow-hidden whitespace-nowrap text-ellipsis">
+                    {item.addedBy.name}
+                  </span>
+                </>
+              )}
+            </div>
             <div className="flex items-center gap-1.5 shrink-0">
+              {item.addedBy && (
+                <span title={`Added by ${item.addedBy.name}`} className="flex md:hidden">
+                  <Avatar adder={item.addedBy} className="w-5 h-5 text-[10px]" />
+                  <span className="sr-only">Added by {item.addedBy.name}</span>
+                </span>
+              )}
               <span className="text-[11px] text-muted font-mono">{fmtTime(item.durationMs)}</span>
               <Button
                 variant="icon"

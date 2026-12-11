@@ -2,6 +2,7 @@ import { ZodError } from "zod";
 import { config } from "../config.ts";
 import { logger } from "../log.ts";
 import { EngineUnavailableError, type Player, QueueFullError } from "../player/player.ts";
+import type { Adder } from "../types.ts";
 import type { EventHub } from "./events.ts";
 import { addBodySchema, controlBodySchema, reorderBodySchema } from "./schemas.ts";
 
@@ -15,6 +16,27 @@ class HttpError extends Error {
   ) {
     super(message);
   }
+}
+
+/**
+ * Who the signed-in user is to others, set by the web app next to `X-User` (an email, never
+ * shown): `X-User-Name` and `X-User-Avatar`. Null without a readable name.
+ */
+function adder(req: Request): Adder | null {
+  const header = (name: string) => {
+    try {
+      return decodeURIComponent(req.headers.get(name) ?? "").trim();
+    } catch {
+      return "";
+    }
+  };
+  const name = header("x-user-name").slice(0, 100);
+  if (!name) return null;
+  // Shown as an <img> on every screen, the public display included: https only.
+  const avatar = header("x-user-avatar");
+  const safe =
+    avatar.length <= 600 && URL.canParse(avatar) && new URL(avatar).protocol === "https:";
+  return { name, avatar: safe ? avatar : "" };
 }
 
 type Context = { req: Request; url: URL; user: string; params: Record<string, string> };
@@ -59,9 +81,14 @@ export function createApp(player: Player, hub: EventHub, bootedAt: number) {
 
   route("POST", "/queue", async ({ req, user }) => {
     const body = addBodySchema.parse(await readJson(req));
-    const added = player.add(body.items, body.mode);
+    // A recommendation filled in on its own was not chosen by the tab that happened to ask.
+    const addedBy = body.mode === "autofill" ? null : adder(req);
+    const added = player.add(body.items, body.mode, addedBy);
     if (added === null) return json({ accepted: false, added: [] });
     log.info(`${user} queued ${added.map((i) => `"${i.title}"`).join(", ")}`);
+    if (body.mode === "append" && added[0]) {
+      hub.announce({ kind: "add", by: addedBy, title: added[0].title, count: added.length });
+    }
     return json({ accepted: true, added }, 201);
   });
 
@@ -90,9 +117,12 @@ export function createApp(player: Player, hub: EventHub, bootedAt: number) {
       case "resume":
         await player.resume();
         break;
-      case "skip":
+      case "skip": {
+        const skipped = player.snapshot().current;
         player.skip();
+        if (skipped) hub.announce({ kind: "skip", by: adder(req), title: skipped.title, count: 1 });
         break;
+      }
       case "back":
         await player.back();
         break;

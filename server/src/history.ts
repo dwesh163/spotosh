@@ -10,7 +10,11 @@ export function loadHistory(): HistoryItem[] {
   try {
     fs.mkdirSync(config.dataDir, { recursive: true });
     const parsed: unknown = JSON.parse(fs.readFileSync(config.historyFile, "utf8"));
-    return Array.isArray(parsed) ? (parsed as HistoryItem[]).slice(0, config.maxHistory) : [];
+    if (!Array.isArray(parsed)) return [];
+    // Entries saved before `addedBy` existed have none.
+    return (parsed as HistoryItem[])
+      .slice(0, config.maxHistory)
+      .map((item) => ({ ...item, addedBy: item.addedBy ?? null }));
   } catch {
     return [];
   }
