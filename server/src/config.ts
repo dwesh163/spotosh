@@ -20,6 +20,8 @@ export const config = {
   dataDir,
   logFile: process.env.LOG_FILE ?? path.join(dataDir, "logs", "server.log"),
   historyFile: path.join(dataDir, "history.json"),
+  /** The YouTube video picked for each track, so a replay skips the search. */
+  videoIdsFile: path.join(dataDir, "video-ids.json"),
   maxQueue: 1000,
   maxHistory: 50,
   mpv: {

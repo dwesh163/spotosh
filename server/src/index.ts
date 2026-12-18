@@ -7,12 +7,14 @@ import { Mpv } from "./player/mpv.ts";
 import { Player } from "./player/player.ts";
 import { YtdlpResolver } from "./player/resolver.ts";
 import { SponsorBlock } from "./player/sponsorblock.ts";
+import { FileVideoIds } from "./player/video-ids.ts";
 import { scheduleYtdlpUpdates } from "./player/ytdlp.ts";
 
 const log = logger("server");
 const bootedAt = Date.now();
 
-const resolver = new YtdlpResolver();
+const videoIds = new FileVideoIds(config.videoIdsFile);
+const resolver = new YtdlpResolver(videoIds);
 const player = new Player({
   engine: new Mpv(),
   resolver,
@@ -35,6 +37,7 @@ async function shutdown(signal: string) {
   log.info(`${signal} received, shutting down`);
   await server.stop(true);
   await player.shutdown();
+  videoIds.flush();
   process.exit(0);
 }
 process.on("SIGTERM", () => void shutdown("SIGTERM"));

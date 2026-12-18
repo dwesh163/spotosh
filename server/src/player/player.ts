@@ -435,6 +435,7 @@ export class Player {
       if (stale()) return;
 
       this.phase = "ready";
+      this.resolver.played(item, stream.videoId);
       this.failures = 0;
       this.error = null;
       this.lastProgressAt = this.now();
