@@ -60,7 +60,7 @@ const Switch = ({
     onClick={() => onChange(!checked)}
     className={cn(
       "relative w-[51px] h-[31px] rounded-full shrink-0 transition-colors duration-200",
-      checked ? "bg-[#34c759]" : "bg-[var(--m-fill-2)]"
+      checked ? "bg-[var(--m-accent)]" : "bg-[var(--m-fill-2)]"
     )}
   >
     <span
@@ -137,7 +137,7 @@ export const SettingsSheet = ({ open, onClose, lockScreen, onLockScreen }: Setti
                   await install.prompt?.prompt();
                   install.clearPrompt();
                 }}
-                className="m-press mt-3 w-full h-11 rounded-full bg-[var(--m-ink)] text-white text-[15px] font-semibold"
+                className="m-press mt-3 w-full h-11 rounded-full bg-[var(--m-accent)] text-[var(--m-on-accent)] text-[15px] font-bold"
               >
                 Ajouter à l'écran d'accueil
               </button>
@@ -194,7 +194,7 @@ export const SettingsSheet = ({ open, onClose, lockScreen, onLockScreen }: Setti
         <form action={signOutAction} className="px-4 mt-2">
           <button
             type="submit"
-            className="m-press w-full h-12 rounded-full bg-[#fde8e8] text-[var(--m-red)] text-[16px] font-semibold flex items-center justify-center gap-2"
+            className="m-press w-full h-12 rounded-full bg-[var(--m-red-bg)] text-[var(--m-red)] text-[16px] font-semibold flex items-center justify-center gap-2"
           >
             <LogOut size={17} /> Se déconnecter
           </button>

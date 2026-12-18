@@ -3,6 +3,7 @@
 import {
   ArrowRight,
   Clock,
+  Disc3,
   ListMusic,
   Loader2,
   Plus,
@@ -77,6 +78,11 @@ export const MobileHome = () => {
     <div>
       <ScreenHeader
         back={false}
+        leading={
+          <span className="w-10 h-10 rounded-[11px] bg-[var(--m-accent)] flex items-center justify-center">
+            <Disc3 size={19} color="#000" aria-hidden />
+          </span>
+        }
         title="Spotosh"
         subtitle={
           state ? (
@@ -254,7 +260,7 @@ export const MobileHome = () => {
         <button
           type="button"
           onClick={() => navigate(mobileHref.spin)}
-          className="m-press w-full rounded-[24px] bg-[var(--m-dark)] text-white p-4 flex items-center gap-4 text-left"
+          className="m-press w-full rounded-[24px] bg-[var(--m-surface)] text-[var(--m-ink)] p-4 flex items-center gap-4 text-left"
         >
           <MiniWheel />
           <span className="flex-1 min-w-0">
@@ -309,11 +315,11 @@ const MiniWheel = () => (
           // biome-ignore lint/suspicious/noArrayIndexKey: static decorative slices
           key={i}
           d={`M0 0 L${p(a0)} A46 46 0 0 1 ${p(a1)} Z`}
-          fill={i === 1 ? "#ffffff" : i % 2 === 0 ? "#3a3a3c" : "#2a2a2c"}
+          fill={i === 1 ? "#b5ff47" : i % 2 === 0 ? "#2a2a36" : "#17171d"}
         />
       );
     })}
-    <circle r={13} fill="#1b1b1c" />
-    <circle r={6} fill="#ffffff" />
+    <circle r={13} fill="#111116" />
+    <circle r={6} fill="#b5ff47" />
   </svg>
 );

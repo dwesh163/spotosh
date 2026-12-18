@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: "Spotosh",
   description: "La télécommande du jukebox partagé",
   manifest: "/m/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Spotosh", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Spotosh", statusBarStyle: "black-translucent" },
   icons: { apple: "/m/apple-touch-icon.png", icon: "/m/icon-192.png" },
   formatDetection: { telephone: false },
 };
@@ -18,7 +18,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f6f4f0",
+  themeColor: "#111116",
 };
 
 /** The phone app: its own look, the same player, queue and features as the desktop one. */

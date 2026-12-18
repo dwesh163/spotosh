@@ -28,17 +28,17 @@ export const MiniPlayer = ({ remote, onOpen }: MiniPlayerProps) => {
           className="w-12 h-12 rounded-[11px] shrink-0"
         />
         <span className="flex-1 min-w-0">
-          <span className="block text-[15px] font-semibold text-white truncate leading-tight">
+          <span className="block text-[15px] font-bold text-[var(--m-ink)] truncate leading-tight">
             {current?.title ?? (hasTrack ? "Prêt à jouer" : "Rien en lecture")}
           </span>
           <span className="block text-[13px] text-[var(--m-on-dark-2)] truncate mt-0.5">
             {current?.artist ??
               (hasTrack ? `${remote.queued} titres en attente` : "Ajoute des titres")}
           </span>
-          <span className="block mt-2 h-[2px] rounded-full bg-white/15 overflow-hidden">
+          <span className="block mt-2 h-[2px] rounded-full bg-[var(--m-dark-3)] overflow-hidden">
             <span
               key={current?.id ?? "idle"}
-              className="block h-full bg-white/90 rounded-full transition-[width] duration-1000 ease-linear"
+              className="block h-full bg-[var(--m-accent)] rounded-full transition-[width] duration-1000 ease-linear"
               style={{ width: `${loading ? 0 : ratio * 100}%` }}
             />
           </span>
@@ -53,7 +53,7 @@ export const MiniPlayer = ({ remote, onOpen }: MiniPlayerProps) => {
       >
         <Radio size={17} />
         {listeners > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[var(--m-blue)] text-white text-[10px] font-bold leading-4 text-center">
+          <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[var(--m-accent)] text-[var(--m-on-accent)] text-[10px] font-bold leading-4 text-center">
             {listeners}
           </span>
         )}
@@ -64,7 +64,7 @@ export const MiniPlayer = ({ remote, onOpen }: MiniPlayerProps) => {
         onClick={remote.togglePlay}
         disabled={!hasTrack}
         aria-label={wantsPlay ? "Pause" : "Lecture"}
-        className="m-press w-10 h-10 rounded-full bg-white text-black flex items-center justify-center shrink-0"
+        className="m-press w-10 h-10 rounded-full bg-[var(--m-accent)] text-[var(--m-on-accent)] flex items-center justify-center shrink-0"
       >
         {loading && wantsPlay ? (
           <Loader2 size={17} className="m-spin" />

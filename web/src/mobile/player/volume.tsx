@@ -103,11 +103,14 @@ export const VolumeSlider = ({
       >
         <div
           className={cn(
-            "w-full rounded-full bg-white/20 overflow-hidden transition-[height] duration-150",
+            "w-full rounded-full bg-[var(--m-dark-3)] overflow-hidden transition-[height] duration-150",
             dragging ? "h-[10px]" : "h-[6px]"
           )}
         >
-          <div className="h-full bg-white rounded-full" style={{ width: `${shown}%` }} />
+          <div
+            className="h-full bg-[var(--m-accent)] rounded-full"
+            style={{ width: `${shown}%` }}
+          />
         </div>
       </div>
       {trailing ?? <Volume2 size={18} className="text-[var(--m-on-dark-2)] shrink-0" aria-hidden />}

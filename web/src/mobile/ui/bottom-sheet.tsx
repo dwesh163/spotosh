@@ -10,7 +10,7 @@ type BottomSheetProps = {
   children: ReactNode;
 };
 
-/** A light card that rises from the bottom. Drag the top down, tap outside or press Esc to close. */
+/** A card that rises from the bottom. Drag the top down, tap outside or press Esc to close. */
 export const BottomSheet = ({ open, onClose, label, children }: BottomSheetProps) => {
   const [mounted, setMounted] = useState(open);
   const rootRef = useRef<HTMLDivElement>(null);

@@ -7,7 +7,7 @@ import { useMobile } from "@/mobile/context";
 
 type CircleButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string };
 
-/** The round light buttons of the top bar. */
+/** The round buttons of the top bar. */
 export const CircleButton = ({ label, className, children, ...props }: CircleButtonProps) => (
   <button
     type="button"
@@ -28,6 +28,8 @@ type ScreenHeaderProps = {
   subtitle?: ReactNode;
   /** Home has no back button. */
   back?: boolean;
+  /** Top-left, where the back button would be (the logo on home). */
+  leading?: ReactNode;
   actions?: ReactNode;
   /** Between the top bar and the title (an album cover). */
   hero?: ReactNode;
@@ -38,6 +40,7 @@ export const ScreenHeader = ({
   title,
   subtitle,
   back = true,
+  leading,
   actions,
   hero,
 }: ScreenHeaderProps) => {
@@ -50,10 +53,11 @@ export const ScreenHeader = ({
             <ArrowLeft size={19} strokeWidth={2.2} />
           </CircleButton>
         )}
+        {leading}
         <div className="ml-auto flex items-center gap-2">{actions}</div>
       </div>
       {hero && <div className="mt-2 flex justify-center">{hero}</div>}
-      <h1 className="mt-4 text-[34px] leading-[1.05] font-bold tracking-[-0.025em] text-[var(--m-ink)] break-words">
+      <h1 className="mt-4 text-[34px] leading-[1.05] font-extrabold tracking-[-0.02em] text-[var(--m-ink)] break-words">
         {title}
       </h1>
       {subtitle && (
@@ -65,10 +69,10 @@ export const ScreenHeader = ({
   );
 };
 
-/** "• 3 à l'écoute": the blue dot of the reference, for live counts. */
+/** "• 3 à l'écoute": the accent dot, for live counts. */
 export const LiveDot = ({ children }: { children: ReactNode }) => (
   <span className="inline-flex items-center gap-1.5">
-    <span className="w-[7px] h-[7px] rounded-full bg-[var(--m-blue)]" aria-hidden />
+    <span className="w-[7px] h-[7px] rounded-full bg-[var(--m-accent)]" aria-hidden />
     {children}
   </span>
 );

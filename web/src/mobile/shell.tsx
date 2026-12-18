@@ -29,7 +29,7 @@ const rubberband = (over: number, constant = 0.55) =>
   (over * constant) / (1 + constant * Math.abs(over));
 
 /**
- * The frame of the mobile app: the light page, the mini player on the dark base, the full
+ * The frame of the mobile app: the page, the mini player on the darker base, the full
  * player under the page, the settings sheet and the lock-screen widget.
  */
 export function MobileShell({ user, children }: { user: MobileUser; children: ReactNode }) {

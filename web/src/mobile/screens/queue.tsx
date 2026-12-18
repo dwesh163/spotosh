@@ -153,7 +153,7 @@ export const MobileQueue = () => {
         <div className="mx-5 mb-4 rounded-[20px] bg-[var(--m-surface)] p-3 flex items-center gap-3 shadow-[0_1px_0_var(--m-line)]">
           <Art src={current.artwork} alt={current.title} className="w-14 h-14 rounded-[12px]" />
           <div className="min-w-0 flex-1">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--m-blue)]">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--m-accent)]">
               En cours
             </p>
             <p className="text-[16px] font-semibold truncate">{current.title}</p>
@@ -173,7 +173,7 @@ export const MobileQueue = () => {
             <button
               type="button"
               onClick={() => navigate(mobileHref.search)}
-              className="m-press h-11 px-6 rounded-full bg-[var(--m-ink)] text-white text-[15px] font-semibold"
+              className="m-press h-11 px-6 rounded-full bg-[var(--m-accent)] text-[var(--m-on-accent)] text-[15px] font-bold"
             >
               Rechercher
             </button>
@@ -189,7 +189,7 @@ export const MobileQueue = () => {
                 className={cn(
                   "relative flex items-center gap-3 pl-5 pr-2 bg-[var(--m-bg)]",
                   held &&
-                    "z-10 rounded-[16px] bg-[var(--m-surface)] shadow-[0_12px_30px_rgb(0_0_0/0.14)]"
+                    "z-10 rounded-[16px] bg-[var(--m-surface)] shadow-[0_12px_30px_rgb(0_0_0/0.5)]"
                 )}
                 style={{
                   height: ROW,

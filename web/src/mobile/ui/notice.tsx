@@ -9,7 +9,7 @@ import type { PlayerError } from "@/types/music";
 export const LoadError = ({ error }: { error: string }) => (
   <div
     role="alert"
-    className="mx-5 flex items-center gap-3 rounded-[18px] bg-[#fde8e8] px-4 py-3.5 text-[14px] text-[#9b1c1c]"
+    className="mx-5 flex items-center gap-3 rounded-[18px] bg-[var(--m-red-bg)] px-4 py-3.5 text-[14px] text-[var(--m-red)]"
   >
     <AlertTriangle size={17} className="shrink-0" />
     <span>{messageFor(error)}</span>
@@ -30,7 +30,7 @@ export const PlayerErrorCard = ({
     role="alert"
     className={cn(
       "flex items-start gap-3 rounded-[18px] px-4 py-3 text-[13px] leading-snug m-fade-in",
-      dark ? "bg-[#3a1d1f] text-[#ffb4b4]" : "bg-[#fde8e8] text-[#9b1c1c]"
+      dark ? "bg-[#3a1d1f] text-[#ffb4b4]" : "bg-[var(--m-red-bg)] text-[var(--m-red)]"
     )}
   >
     <AlertTriangle size={16} className="shrink-0 mt-0.5" />

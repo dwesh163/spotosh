@@ -93,7 +93,7 @@ export const Scrubber = ({
       >
         <div
           className={cn(
-            "relative w-full rounded-full bg-white/20 transition-[height] duration-150",
+            "relative w-full rounded-full bg-[var(--m-dark-3)] transition-[height] duration-150",
             dragging ? "h-[7px]" : "h-[3px]"
           )}
         >
@@ -103,7 +103,7 @@ export const Scrubber = ({
             <div
               key={trackKey}
               className={cn(
-                "absolute left-0 top-0 h-full rounded-full bg-white",
+                "absolute left-0 top-0 h-full rounded-full bg-[var(--m-accent)]",
                 !dragging && "transition-[width] duration-1000 ease-linear"
               )}
               style={{ width: `${ratio * 100}%` }}
@@ -115,7 +115,7 @@ export const Scrubber = ({
             key={`${trackKey}-knob`}
             aria-hidden
             className={cn(
-              "absolute top-1/2 w-[5px] rounded-full bg-white shadow-[0_0_0_3px_rgb(27_27_28)]",
+              "absolute top-1/2 w-[5px] rounded-full bg-[var(--m-accent)] shadow-[0_0_0_3px_var(--m-dark)]",
               dragging ? "h-[20px]" : "h-[14px]",
               !dragging && "transition-[left,height] duration-1000 ease-linear"
             )}

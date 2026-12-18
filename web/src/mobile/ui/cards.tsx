@@ -29,7 +29,7 @@ export const Section = ({
   <section className={cn("mt-7", className)}>
     <div className="flex items-center gap-2.5 px-5 mb-3 min-h-8">
       {icon && (
-        <span className="w-7 h-7 rounded-[8px] bg-[var(--m-ink)] text-white flex items-center justify-center shrink-0">
+        <span className="w-7 h-7 rounded-[8px] bg-[var(--m-fill)] text-[var(--m-accent)] flex items-center justify-center shrink-0">
           {icon}
         </span>
       )}

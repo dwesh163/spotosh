@@ -40,7 +40,9 @@ export const AddButton = ({ label, onAdd, variant = "plain", className }: AddBut
         variant === "overlay"
           ? "w-9 h-9 bg-black/45 text-white backdrop-blur-md"
           : "w-9 h-9 bg-[var(--m-fill)] text-[var(--m-ink)]",
-        phase === "added" && variant === "plain" && "bg-[var(--m-ink)] text-white",
+        phase === "added" &&
+          variant === "plain" &&
+          "bg-[var(--m-accent)] text-[var(--m-on-accent)]",
         className
       )}
     >

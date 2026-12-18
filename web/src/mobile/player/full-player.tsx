@@ -51,7 +51,7 @@ const IconButton = ({
     aria-label={label}
     title={label}
     className={cn(
-      "m-press w-11 h-11 rounded-full flex items-center justify-center text-white",
+      "m-press w-11 h-11 rounded-full flex items-center justify-center text-[var(--m-ink)]",
       className
     )}
   >
@@ -201,7 +201,7 @@ export const FullPlayer = ({ remote, open }: { remote: Remote; open: boolean }) 
           onClick={remote.togglePlay}
           disabled={!hasTrack}
           aria-label={wantsPlay ? "Pause" : "Lecture"}
-          className="m-press w-[74px] h-[74px] rounded-full bg-white text-black flex items-center justify-center"
+          className="m-press w-[74px] h-[74px] rounded-full bg-[var(--m-accent)] text-[var(--m-on-accent)] flex items-center justify-center"
         >
           {loading && wantsPlay ? (
             <Loader2 size={28} className="m-spin" />

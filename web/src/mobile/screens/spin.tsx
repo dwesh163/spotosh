@@ -23,7 +23,7 @@ const point = (deg: number, radius: number) => {
 const slicePath = (from: number, to: number) =>
   `M0 0 L${point(from, R)} A${R} ${R} 0 0 1 ${point(to, R)} Z`;
 
-/** The same wheel as the desktop's, drawn for the light mobile theme. */
+/** The same wheel as the desktop's, drawn for the mobile theme. */
 const LightWheel = ({
   segments,
   rotation,
@@ -57,8 +57,8 @@ const LightWheel = ({
               <g key={segment.radioId}>
                 <path
                   d={slicePath(from, from + slice)}
-                  fill={isLanded ? "#0c0c0c" : i % 2 === 0 ? "#ffffff" : "#ebe8e2"}
-                  stroke="#f6f4f0"
+                  fill={isLanded ? "#b5ff47" : i % 2 === 0 ? "#1e1e26" : "#17171d"}
+                  stroke="#111116"
                   strokeWidth={1.2}
                   style={{ transition: "fill 300ms" }}
                 />
@@ -68,7 +68,7 @@ const LightWheel = ({
                   dominantBaseline="central"
                   fontSize={9}
                   fontWeight={600}
-                  fill={isLanded ? "#ffffff" : "#0c0c0c"}
+                  fill={isLanded ? "#0a0a0d" : "#f4f4f8"}
                 >
                   {segment.label}
                 </text>
@@ -83,7 +83,7 @@ const LightWheel = ({
         className="absolute left-1/2 -top-2.5 -translate-x-1/2 w-6 drop-shadow-[0_2px_3px_rgb(0_0_0/0.25)]"
         aria-hidden="true"
       >
-        <path d="M0 0 H20 L10 18 Z" fill="#0c0c0c" />
+        <path d="M0 0 H20 L10 18 Z" fill="#b5ff47" />
       </svg>
 
       <button
@@ -91,7 +91,7 @@ const LightWheel = ({
         onClick={onSpin}
         disabled={spinning}
         aria-label="Lancer la roue"
-        className="m-press absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[27%] aspect-square rounded-full bg-[var(--m-ink)] text-white border-[5px] border-[var(--m-bg)] text-[15px] font-bold"
+        className="m-press absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[27%] aspect-square rounded-full bg-[var(--m-accent)] text-[var(--m-on-accent)] border-[5px] border-[var(--m-bg)] text-[15px] font-bold"
       >
         {spinning ? <Loader2 size={22} className="m-spin mx-auto" /> : "Lancer"}
       </button>
@@ -158,7 +158,7 @@ export const MobileSpin = () => {
                 className="w-[72px] h-[72px] rounded-[14px] shrink-0"
               />
               <div className="flex-1 min-w-0">
-                <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--m-blue)]">
+                <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--m-accent)]">
                   {label}
                 </p>
                 <p className="text-[17px] font-semibold truncate mt-0.5">{wheel.track.title}</p>
@@ -181,7 +181,7 @@ export const MobileSpin = () => {
                   "m-press flex-1 h-12 rounded-full text-[16px] font-semibold flex items-center justify-center gap-2",
                   addedId === wheel.track.trackId
                     ? "bg-[var(--m-fill)] text-[var(--m-ink)]"
-                    : "bg-[var(--m-ink)] text-white"
+                    : "bg-[var(--m-accent)] text-[var(--m-on-accent)]"
                 )}
               >
                 {pending ? (
