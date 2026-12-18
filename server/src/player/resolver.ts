@@ -2,6 +2,7 @@ import { config } from "../config.ts";
 import { logger } from "../log.ts";
 import type { QueueItem } from "../types.ts";
 import type { StreamSource } from "./engine.ts";
+import type { VideoIdStore } from "./video-ids.ts";
 import { AbortedError, runYtdlp, updateYtdlp, YtdlpError } from "./ytdlp.ts";
 
 const log = logger("resolver");
@@ -27,6 +28,8 @@ export interface Resolver {
   /** Start resolving in the background so the track starts instantly when its turn comes. */
   prefetch(item: QueueItem): void;
   invalidate(item: QueueItem): void;
+  /** The engine loaded this video for the track: worth going straight to next time. */
+  played(item: QueueItem, videoId: string): void;
 }
 
 type Candidate = { id: string; duration: number | null; title: string; live: boolean };
@@ -130,6 +133,9 @@ export class YtdlpResolver implements Resolver {
   /** True once an extraction has succeeded: the player is cached and extractions are fast. */
   private warm = false;
 
+  /** `videoIds` remembers the video that worked for each track, to skip the search next time. */
+  constructor(private readonly videoIds?: VideoIdStore) {}
+
   async resolve(item: QueueItem, options: ResolveOptions = {}): Promise<ResolvedStream> {
     const key = keyOf(item);
     if (options.fresh) this.cache.delete(key);
@@ -165,6 +171,10 @@ export class YtdlpResolver implements Resolver {
     this.cache.delete(keyOf(item));
   }
 
+  played(item: QueueItem, videoId: string): void {
+    this.videoIds?.set(item, videoId);
+  }
+
   private remember(key: string, promise: Promise<ResolvedStream>) {
     this.cache.set(key, promise);
     // A failed resolution must not be served again from the cache.
@@ -179,6 +189,22 @@ export class YtdlpResolver implements Resolver {
   }
 
   private async resolveUncached(item: QueueItem, exclude: string[]): Promise<ResolvedStream> {
+    const known = this.videoIds?.get(item);
+    if (known && !exclude.includes(known)) {
+      try {
+        const started = Date.now();
+        const stream = await this.extract(known);
+        log.info(`"${item.artist} ${item.title}" -> ${known} (known) in ${Date.now() - started}ms`);
+        return stream;
+      } catch (err) {
+        // Bot detection and timeouts would hit a search just the same.
+        if (err instanceof YtdlpError && (err.code === "blocked" || err.code === "timeout"))
+          throw err;
+        if (err instanceof AbortedError) throw err;
+        // Removed or region-locked since: search again. The video that plays then replaces it.
+        log.warn(`known video ${known} failed, searching again:`, errorText(err));
+      }
+    }
     try {
       return await this.search(item, exclude);
     } catch (err) {
@@ -277,6 +303,8 @@ export class YtdlpResolver implements Resolver {
     }
   }
 }
+
+const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return promise;

@@ -95,6 +95,10 @@ class FakeResolver implements Resolver {
   invalidate(item: QueueItem) {
     this.invalidated.push(item.title);
   }
+  playedVideos: string[] = [];
+  played(item: QueueItem, videoId: string) {
+    this.playedVideos.push(`${item.title}:${videoId}`);
+  }
 }
 
 const stream = (name: string): ResolvedStream => ({
@@ -298,6 +302,27 @@ describe("failures", () => {
     expect(seen[1]?.exclude).toEqual(["vid-A"]);
     expect(resolver.invalidated).toContain("A");
     expect(player.snapshot().status).toBe("playing");
+  });
+
+  test("only the video the engine actually loaded is remembered for the track", async () => {
+    let firstLoad = true;
+    const original = engine.load.bind(engine);
+    engine.load = (source, options) => {
+      if (firstLoad) {
+        firstLoad = false;
+        return Promise.reject(new Error("HTTP error 403 Forbidden"));
+      }
+      return original(source, options);
+    };
+    let calls = 0;
+    resolver.behaviour.set("A", () =>
+      Promise.resolve(calls++ === 0 ? stream("A") : { ...stream("A"), videoId: "vid-A2" })
+    );
+
+    player.add([track("A")]);
+    await settle();
+
+    expect(resolver.playedVideos).toEqual(["A:vid-A2"]);
   });
 
   test("three failures in a row stop playback instead of hammering YouTube", async () => {
